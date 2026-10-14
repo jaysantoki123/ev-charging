@@ -96,7 +96,7 @@ class ChargerDetailScreen extends StatelessWidget {
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF5A6376), // Greyish-blue from image
+                backgroundColor: const Color(0xFF16201A),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

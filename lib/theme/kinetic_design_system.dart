@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+export '../resources/app_resources.dart';
 
 /// Kinetic Energy Design System - Theme Colors, Typography, Shapes & Spacing
 class KineticColors {

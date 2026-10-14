@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'main_screen.dart';
+import 'owner/owner_main_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  final bool initialAsOwner;
+
+  const RegisterScreen({super.key, this.initialAsOwner = false});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -11,8 +15,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _agreedToTerms = false;
+  late bool _isStationOwner;
 
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _companyController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
@@ -21,6 +27,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const Color _brandGreen    = Color(0xFF1FA463);
   static const Color _primaryGreen  = Color(0xFF2E7D5B);
   static const Color _buttonGreen   = Color(0xFF3CB371);
+  static const Color _ownerGreen    = Color(0xFF006C49);
   static const Color _subtitleAmber = Color(0xFFF57C00);
   static const Color _textDark      = Color(0xFF1C1C1E);
   static const Color _textMedium    = Color(0xFF5A5A6E);
@@ -31,8 +38,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const Color _pageBg        = Color(0xFFF2F7F2);
 
   @override
+  void initState() {
+    super.initState();
+    _isStationOwner = widget.initialAsOwner;
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
+    _companyController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
@@ -143,24 +157,155 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
               const SizedBox(height: 20.0),
 
-              // ─── Brand Title ───
-              const Text(
-                'VoltNetwork',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 22.0,
-                  fontWeight: FontWeight.w800,
-                  color: _brandGreen,
-                  letterSpacing: -0.3,
-                ),
+              // ─── Brand Title & Role Badge ───
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'VoltNetwork',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 22.0,
+                      fontWeight: FontWeight.w800,
+                      color: _brandGreen,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+                    decoration: BoxDecoration(
+                      color: _isStationOwner
+                          ? const Color(0xFFE8F7EE)
+                          : const Color(0xFFF1F8F1),
+                      borderRadius: BorderRadius.circular(20.0),
+                      border: Border.all(
+                        color: _isStationOwner
+                            ? const Color(0xFF006C49).withValues(alpha: 0.3)
+                            : _borderColor,
+                      ),
+                    ),
+                    child: Text(
+                      _isStationOwner ? 'HOST REGISTRATION' : 'DRIVER SIGNUP',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: _isStationOwner ? _ownerGreen : _brandGreen,
+                      ),
+                    ),
+                  ),
+                ],
               ),
 
               const SizedBox(height: 16.0),
 
+              // ─── Role Switcher Segmented Control ───
+              Container(
+                padding: const EdgeInsets.all(4.0),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5ECE5),
+                  borderRadius: BorderRadius.circular(14.0),
+                  border: Border.all(color: _borderColor, width: 1.0),
+                ),
+                child: Row(
+                  children: [
+                    // EV Driver Tab
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _isStationOwner = false),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 10.0),
+                          decoration: BoxDecoration(
+                            color: !_isStationOwner ? Colors.white : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10.0),
+                            boxShadow: !_isStationOwner
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.06),
+                                      blurRadius: 6.0,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.electric_car_rounded,
+                                size: 17.0,
+                                color: !_isStationOwner ? _brandGreen : _textLight,
+                              ),
+                              const SizedBox(width: 7.0),
+                              Text(
+                                'EV Driver',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13.5,
+                                  fontWeight: !_isStationOwner ? FontWeight.w700 : FontWeight.w500,
+                                  color: !_isStationOwner ? _textDark : _textMedium,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Station Owner Tab
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _isStationOwner = true),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 10.0),
+                          decoration: BoxDecoration(
+                            color: _isStationOwner ? _ownerGreen : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10.0),
+                            boxShadow: _isStationOwner
+                                ? [
+                                    BoxShadow(
+                                      color: _ownerGreen.withValues(alpha: 0.28),
+                                      blurRadius: 8.0,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.bolt_rounded,
+                                size: 17.0,
+                                color: _isStationOwner ? Colors.white : _textLight,
+                              ),
+                              const SizedBox(width: 7.0),
+                              Text(
+                                'Station Owner',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13.5,
+                                  fontWeight: _isStationOwner ? FontWeight.w700 : FontWeight.w500,
+                                  color: _isStationOwner ? Colors.white : _textMedium,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18.0),
+
               // ─── Page Heading ───
-              const Text(
-                'Create Account',
-                style: TextStyle(
+              Text(
+                _isStationOwner ? 'Host Registration' : 'Create Account',
+                style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 26.0,
                   fontWeight: FontWeight.w800,
@@ -171,13 +316,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 6.0),
 
               // ─── Subtitle ───
-              const Text(
-                'Join VoltNetwork and start charging today.',
+              Text(
+                _isStationOwner
+                    ? 'Register your charging hub and start accepting drivers.'
+                    : 'Join VoltNetwork and start charging today.',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14.0,
                   fontWeight: FontWeight.w400,
-                  color: _subtitleAmber,
+                  color: _isStationOwner ? const Color(0xFF006C49) : _subtitleAmber,
                 ),
               ),
 
@@ -189,7 +336,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 decoration: BoxDecoration(
                   color: _cardBg,
                   borderRadius: BorderRadius.circular(16.0),
-                  border: Border.all(color: _borderColor, width: 1.0),
+                  border: Border.all(
+                    color: _isStationOwner
+                        ? const Color(0xFF006C49).withValues(alpha: 0.25)
+                        : _borderColor,
+                    width: 1.0,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withAlpha(8),
@@ -203,11 +355,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     // Full Name
                     _buildField(
-                      label: 'Full Name',
+                      label: _isStationOwner ? 'Operator / Host Full Name' : 'Full Name',
                       controller: _nameController,
-                      hint: 'John Doe',
+                      hint: _isStationOwner ? 'Alex Rivera' : 'John Doe',
                       keyboardType: TextInputType.name,
                     ),
+
+                    if (_isStationOwner) ...[
+                      const SizedBox(height: 18.0),
+                      _buildField(
+                        label: 'Station Network / Company Name',
+                        controller: _companyController,
+                        hint: 'VoltHub Energy Solutions',
+                        keyboardType: TextInputType.name,
+                      ),
+                    ],
 
                     const SizedBox(height: 18.0),
 
@@ -323,34 +485,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       width: double.infinity,
                       height: 50.0,
                       child: ElevatedButton(
-                        onPressed: _agreedToTerms ? () {} : null,
+                        onPressed: _agreedToTerms
+                            ? () {
+                                if (_isStationOwner) {
+                                  Navigator.pushReplacement(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const OwnerMainScreen(),
+                                    ),
+                                  );
+                                } else {
+                                  Navigator.pushReplacement(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const MainScreen(),
+                                    ),
+                                  );
+                                }
+                              }
+                            : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _buttonGreen,
+                          backgroundColor: _isStationOwner ? _ownerGreen : _buttonGreen,
                           disabledBackgroundColor:
-                              _buttonGreen.withAlpha(100),
+                              (_isStationOwner ? _ownerGreen : _buttonGreen).withValues(alpha: 0.4),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12.0),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Create Account',
-                              style: TextStyle(
+                              _isStationOwner ? 'Register as Station Owner' : 'Create Driver Account',
+                              style: const TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 17.0,
+                                fontSize: 16.0,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(width: 6.0),
+                            const SizedBox(width: 6.0),
                             Icon(
-                              Icons.bolt_rounded,
+                              _isStationOwner ? Icons.bolt_rounded : Icons.arrow_forward_rounded,
                               color: Colors.white,
-                              size: 22.0,
+                              size: 20.0,
                             ),
                           ],
                         ),

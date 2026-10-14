@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/kinetic_design_system.dart';
-import 'payment_screen.dart';
+import '../widgets/app_overflow_menu.dart';
 
 class BookingSummaryScreen extends StatelessWidget {
   final String stationName;
@@ -12,293 +11,496 @@ class BookingSummaryScreen extends StatelessWidget {
 
   const BookingSummaryScreen({
     super.key,
-    required this.stationName,
-    required this.date,
-    required this.time,
-    required this.duration,
-    required this.chargerType,
-    required this.price,
+    this.stationName = 'GreenVolt Charging Hub',
+    this.date = '28 July 2026',
+    this.time = '3:30 PM - 4:15 PM',
+    this.duration = '45 Minutes',
+    this.chargerType = 'DC Fast Charger #03',
+    this.price = '₹338',
   });
-
-  void _proceedToPayment(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const PaymentScreen(
-          amount: '₹13.70',
-          details: 'Fast Charge • 25kWh Total',
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: KineticColors.background,
+      backgroundColor: const Color(0xFFF6FAF6),
       appBar: AppBar(
-        backgroundColor: KineticColors.background,
+        backgroundColor: Colors.white,
         elevation: 0,
-        iconTheme: const IconThemeData(color: KineticColors.onSurfaceVariant),
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Color(0xFF16201A)),
+          onPressed: () => Navigator.pop(context),
+        ),
+        centerTitle: true,
         title: const Text(
           'Booking Summary',
           style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 18.0,
             fontWeight: FontWeight.w700,
-            color: KineticColors.onSurface,
+            color: Color(0xFF16201A),
           ),
         ),
+        actions: const [
+          DriverOverflowMenu(),
+        ],
       ),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSectionTitle('Station Details'),
-              const SizedBox(height: 12),
-              _buildStationInfo(),
-              
-              const SizedBox(height: 24),
-              _buildSectionTitle('Booking Details'),
-              const SizedBox(height: 12),
-              _buildBookingInfo(),
-              
-              const SizedBox(height: 24),
-              _buildSectionTitle('Payment Details'),
-              const SizedBox(height: 12),
-              _buildPaymentInfo(),
-              
-              const SizedBox(height: 100), // Padding for button
-            ],
-          ),
-        ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: SizedBox(
-          width: double.infinity,
-          height: 56,
-          child: ElevatedButton(
-            onPressed: () => _proceedToPayment(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: KineticColors.primary,
-              shape: RoundedRectangleBorder(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ─── Top Green Banner ───
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFF006C49),
                 borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF006C49).withOpacity(0.2),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-              elevation: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF4ADE80),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Booking Confirmed',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'BK-10542',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Today • 3:30 PM',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Ready to check-in at $stationName',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12.5,
+                      color: Colors.white.withOpacity(0.85),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: const Text(
-              'PAY & CONFIRM',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 15.0,
-                fontWeight: FontWeight.w700,
+
+            const SizedBox(height: 16),
+
+            // ─── Active Session Live Card ───
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
                 color: Colors.white,
-                letterSpacing: 1.0,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFCCE4D3)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: const [
+                          Icon(Icons.bolt, color: Color(0xFF006C49), size: 18),
+                          SizedBox(width: 6),
+                          Text(
+                            'Active Session',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF16201A),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F7EE),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'LIVE',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0D824B),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildMetricTile('18.6 kWh', 'Energy Delivered'),
+                      ),
+                      Container(width: 1, height: 32, color: const Color(0xFFE2EBE2)),
+                      Expanded(
+                        child: _buildMetricTile('₹295', 'Current Cost'),
+                      ),
+                      Container(width: 1, height: 32, color: const Color(0xFFE2EBE2)),
+                      Expanded(
+                        child: _buildMetricTile('20 Min', 'ETA Remaining'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
 
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 16.0,
-        fontWeight: FontWeight.w700,
-        color: KineticColors.onSurface,
-      ),
-    );
-  }
+            const SizedBox(height: 16),
 
-  Widget _buildStationInfo() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: KineticColors.surfaceVariant.withOpacity(0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: KineticColors.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.location_on, color: KineticColors.primary, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  stationName,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16.0,
-                    fontWeight: FontWeight.w700,
-                    color: KineticColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  '450 Innovation Way, San Francisco, CA',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13.0,
-                    color: KineticColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(Icons.directions_car_outlined, size: 14, color: KineticColors.onSurfaceVariant),
-                    const SizedBox(width: 4),
-                    Text(
-                      '0.8 miles away',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12.0,
-                        fontWeight: FontWeight.w500,
-                        color: KineticColors.onSurfaceVariant.withOpacity(0.8),
+            // ─── Station Card ───
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2EBE2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    child: SizedBox(
+                      height: 130,
+                      width: double.infinity,
+                      child: Image.asset(
+                        'assets/images/ev_station_banner.png',
+                        fit: BoxFit.cover,
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              stationName,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF16201A),
+                              ),
+                            ),
+                            Row(
+                              children: const [
+                                Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
+                                SizedBox(width: 3),
+                                Text(
+                                  '4.8',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF16201A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        const Text(
+                          '123 Electric Ave, San Francisco',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12.5,
+                            color: Color(0xFF6B7E72),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () {},
+                                icon: const Icon(Icons.navigation_outlined, size: 16),
+                                label: const Text('Navigate'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF16201A),
+                                  side: const BorderSide(color: Color(0xFFD6E2D8)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () {},
+                                icon: const Icon(Icons.phone_outlined, size: 16),
+                                label: const Text('Call'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF16201A),
+                                  side: const BorderSide(color: Color(0xFFD6E2D8)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF7FAF7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.ev_station, color: Color(0xFF006C49), size: 20),
+                              const SizedBox(width: 10),
+                              Text(
+                                '$chargerType • 120 kW • CCS2',
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF16201A),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildBookingInfo() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: KineticColors.surfaceVariant.withOpacity(0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildInfoRow(Icons.calendar_today_outlined, 'Date', date),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1),
-          ),
-          _buildInfoRow(Icons.access_time_outlined, 'Time', '$time ($duration)'),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1),
-          ),
-          _buildInfoRow(Icons.ev_station_outlined, 'Charger', chargerType),
-        ],
-      ),
-    );
-  }
+            const SizedBox(height: 16),
 
-  Widget _buildInfoRow(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: KineticColors.onSurfaceVariant.withOpacity(0.7)),
-        const SizedBox(width: 12),
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 14.0,
-            fontWeight: FontWeight.w500,
-            color: KineticColors.onSurfaceVariant,
-          ),
+            // ─── Booking Summary Section ───
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2EBE2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'BOOKING SUMMARY',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF6B7E72),
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildSummaryRow('Booking Date', date),
+                  const SizedBox(height: 8),
+                  _buildSummaryRow('Time Slot', time),
+                  const SizedBox(height: 8),
+                  _buildSummaryRow('Duration', duration),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ─── Payment Summary Section ───
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2EBE2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'PAYMENT SUMMARY',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF6B7E72),
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildSummaryRow('Charging Fee', '₹320'),
+                  const SizedBox(height: 8),
+                  _buildSummaryRow('Reservation Fee', '₹20'),
+                  const SizedBox(height: 8),
+                  _buildSummaryRow('Tax', '₹18'),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: const [
+                      Text(
+                        'Discount',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Color(0xFF0D824B),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '-₹20',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0D824B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Divider(color: Color(0xFFF0F4F0), height: 1),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Total',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF16201A),
+                        ),
+                      ),
+                      Text(
+                        price,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF006C49),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: const [
+                      Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF0D824B)),
+                      SizedBox(width: 4),
+                      Text(
+                        'Paid via UPI',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF6B7E72),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+          ],
         ),
-        const Spacer(),
+      ),
+    );
+  }
+
+  Widget _buildMetricTile(String value, String label) {
+    return Column(
+      children: [
         Text(
           value,
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 14.0,
-            fontWeight: FontWeight.w700,
-            color: KineticColors.onSurface,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF16201A),
           ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 10.5,
+            color: Color(0xFF6B7E72),
+          ),
+          textAlign: TextAlign.center,
         ),
       ],
     );
   }
 
-  Widget _buildPaymentInfo() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF16201A), // Premium dark theme
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          _buildDarkInfoRow('Estimated Energy', '~ 25 kWh'),
-          const SizedBox(height: 12),
-          _buildDarkInfoRow('Charging Fee', price),
-          const SizedBox(height: 12),
-          _buildDarkInfoRow('Taxes & Fees', '\$1.20'),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Divider(height: 1, color: Colors.white24),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Total Amount',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 16.0,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white70,
-                ),
-              ),
-              Text(
-                '\$13.70',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 20.0,
-                  fontWeight: FontWeight.w800,
-                  color: KineticColors.primary,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDarkInfoRow(String label, String value) {
+  Widget _buildSummaryRow(String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -306,18 +508,17 @@ class BookingSummaryScreen extends StatelessWidget {
           label,
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 14.0,
-            fontWeight: FontWeight.w400,
-            color: Colors.white70,
+            fontSize: 13,
+            color: Color(0xFF6B7E72),
           ),
         ),
         Text(
           value,
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 14.0,
+            fontSize: 13.5,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: Color(0xFF16201A),
           ),
         ),
       ],
