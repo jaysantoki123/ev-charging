@@ -5,7 +5,8 @@ import 'session_manager.dart';
 
 class ApiException implements Exception {
   final String message;
-  ApiException(this.message);
+  final int? statusCode;
+  ApiException(this.message, [this.statusCode]);
 
   @override
   String toString() => message;
@@ -19,49 +20,141 @@ class ApiService {
     return 'http://localhost:3000/api';
   }
 
-  static Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (SessionManager.token != null && SessionManager.token!.isNotEmpty)
-          'Authorization': 'Bearer ${SessionManager.token}',
-      };
+  static Map<String, String> get _headers {
+    final token = SessionManager.token;
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
 
   static dynamic _handleResponse(http.Response response) {
-    final decoded = jsonDecode(response.body);
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } catch (_) {
+      throw ApiException('Unexpected server response (${response.statusCode})', response.statusCode);
+    }
+
     if (decoded is Map<String, dynamic>) {
       if (decoded['success'] == true) {
         return decoded['data'];
       }
-      throw ApiException(decoded['message']?.toString() ?? 'Request failed');
+      throw ApiException(decoded['message']?.toString() ?? 'Request failed', response.statusCode);
     }
-    throw ApiException('Unexpected server response');
+    throw ApiException('Invalid response format', response.statusCode);
+  }
+
+  static Future<String?> _refreshAuthToken() async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/token'),
+            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: jsonEncode({
+              'user_id': SessionManager.userId,
+              'email': SessionManager.userEmail,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+      if (decoded['success'] == true && decoded['token'] != null) {
+        final newToken = decoded['token'].toString();
+        await SessionManager.saveToken(newToken);
+        return newToken;
+      }
+    } catch (_) {}
+    return null;
   }
 
   static Future<dynamic> get(String path) async {
-    final res = await http
-        .get(Uri.parse('$baseUrl$path'), headers: _headers)
-        .timeout(const Duration(seconds: 10));
+    http.Response res;
+    try {
+      res = await http
+          .get(Uri.parse('$baseUrl$path'), headers: _headers)
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      throw ApiException('Could not connect to server: $e');
+    }
+
+    // Auto-refresh token on 401 expired token
+    if (res.statusCode == 401 && SessionManager.currentUser != null) {
+      final newToken = await _refreshAuthToken();
+      if (newToken != null) {
+        res = await http
+            .get(Uri.parse('$baseUrl$path'), headers: _headers)
+            .timeout(const Duration(seconds: 10));
+      }
+    }
+
     return _handleResponse(res);
   }
 
   static Future<dynamic> post(String path, Map<String, dynamic> body) async {
-    final res = await http
-        .post(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
-        .timeout(const Duration(seconds: 10));
+    http.Response res;
+    try {
+      res = await http
+          .post(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      throw ApiException('Could not connect to server: $e');
+    }
+
+    if (res.statusCode == 401 && SessionManager.currentUser != null && !path.contains('/auth/login')) {
+      final newToken = await _refreshAuthToken();
+      if (newToken != null) {
+        res = await http
+            .post(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
+            .timeout(const Duration(seconds: 10));
+      }
+    }
+
     return _handleResponse(res);
   }
 
   static Future<dynamic> put(String path, Map<String, dynamic> body) async {
-    final res = await http
-        .put(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
-        .timeout(const Duration(seconds: 10));
+    http.Response res;
+    try {
+      res = await http
+          .put(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      throw ApiException('Could not connect to server: $e');
+    }
+
+    if (res.statusCode == 401 && SessionManager.currentUser != null) {
+      final newToken = await _refreshAuthToken();
+      if (newToken != null) {
+        res = await http
+            .put(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
+            .timeout(const Duration(seconds: 10));
+      }
+    }
+
     return _handleResponse(res);
   }
 
   static Future<dynamic> patch(String path, Map<String, dynamic> body) async {
-    final res = await http
-        .patch(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
-        .timeout(const Duration(seconds: 10));
+    http.Response res;
+    try {
+      res = await http
+          .patch(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      throw ApiException('Could not connect to server: $e');
+    }
+
+    if (res.statusCode == 401 && SessionManager.currentUser != null) {
+      final newToken = await _refreshAuthToken();
+      if (newToken != null) {
+        res = await http
+            .patch(Uri.parse('$baseUrl$path'), headers: _headers, body: jsonEncode(body))
+            .timeout(const Duration(seconds: 10));
+      }
+    }
+
     return _handleResponse(res);
   }
 
@@ -82,15 +175,20 @@ class ApiService {
           }),
         )
         .timeout(const Duration(seconds: 10));
+
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
     if (decoded['success'] != true) {
-      throw ApiException(decoded['message']?.toString() ?? 'Login failed');
+      throw ApiException(decoded['message']?.toString() ?? 'Login failed', res.statusCode);
     }
+
     final token = decoded['token']?.toString();
+    final user = Map<String, dynamic>.from(decoded['data']);
     if (token != null && token.isNotEmpty) {
-      await SessionManager.saveToken(token);
+      await SessionManager.saveUser(user, token: token);
+    } else {
+      await SessionManager.saveUser(user);
     }
-    return Map<String, dynamic>.from(decoded['data']);
+    return user;
   }
 
   static Future<Map<String, dynamic>> register({
@@ -117,15 +215,38 @@ class ApiService {
           }),
         )
         .timeout(const Duration(seconds: 10));
+
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
     if (decoded['success'] != true) {
-      throw ApiException(decoded['message']?.toString() ?? 'Registration failed');
+      throw ApiException(decoded['message']?.toString() ?? 'Registration failed', res.statusCode);
     }
+
     final token = decoded['token']?.toString();
+    final user = Map<String, dynamic>.from(decoded['data']);
     if (token != null && token.isNotEmpty) {
-      await SessionManager.saveToken(token);
+      await SessionManager.saveUser(user, token: token);
+    } else {
+      await SessionManager.saveUser(user);
     }
-    return Map<String, dynamic>.from(decoded['data']);
+    return user;
+  }
+
+  static Future<Map<String, dynamic>> getMe() async {
+    final data = await get('/auth/me');
+    return Map<String, dynamic>.from(data);
+  }
+
+  static Future<bool> verifyToken() async {
+    try {
+      final data = await get('/auth/verify-token');
+      return data != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> refreshToken() async {
+    return _refreshAuthToken();
   }
 
   static Future<Map<String, dynamic>> sendForgotPasswordOtp(String email) async {

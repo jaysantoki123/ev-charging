@@ -6,8 +6,8 @@ const NotificationModel = require('../models/notificationModel');
 
 exports.getDashboard = async (req, res) => {
   try {
-    const role = req.query.role || 'driver';
-    const userId = Number(req.query.user_id || 1);
+    const role = req.query.role || req.user?.role || 'driver';
+    const userId = Number(req.query.user_id || req.user?.id || 1);
 
     if (role === 'driver') {
       const [user, activeBooking, nearbyStations, unreadNotifications] = await Promise.all([

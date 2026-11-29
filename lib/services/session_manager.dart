@@ -9,6 +9,7 @@ class SessionManager {
 
   static Map<String, dynamic>? get currentUser => _currentUser;
   static String? get token => _token;
+  static bool get hasValidToken => _token != null && _token!.trim().isNotEmpty;
 
   static int get userId => int.tryParse('${_currentUser?['id'] ?? 1}') ?? 1;
   static String get userName => '${_currentUser?['name'] ?? 'Ujjwal Ramani'}';
@@ -40,7 +41,10 @@ class SessionManager {
 
   static Future<Map<String, dynamic>?> loadUser() async {
     final prefs = await SharedPreferences.getInstance();
-    _token ??= prefs.getString(_tokenKey);
+    final savedToken = prefs.getString(_tokenKey);
+    if (savedToken != null && savedToken.isNotEmpty) {
+      _token = savedToken;
+    }
     if (_currentUser != null) return _currentUser;
     final raw = prefs.getString(_userKey);
     if (raw == null || raw.isEmpty) return null;

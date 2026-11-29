@@ -4,6 +4,7 @@ import 'screens/login_screen.dart';
 import 'screens/main_screen.dart';
 import 'screens/owner/owner_main_screen.dart';
 import 'services/session_manager.dart';
+import 'services/api_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,6 +14,14 @@ void main() {
 class KineticEvApp extends StatelessWidget {
   const KineticEvApp({super.key});
 
+  static Future<Map<String, dynamic>?> _initSession() async {
+    final user = await SessionManager.loadUser();
+    if (user != null && !SessionManager.hasValidToken) {
+      await ApiService.refreshToken();
+    }
+    return user;
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -20,7 +29,7 @@ class KineticEvApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: KineticThemeData.lightTheme,
       home: FutureBuilder<Map<String, dynamic>?>(
-        future: SessionManager.loadUser(),
+        future: _initSession(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(

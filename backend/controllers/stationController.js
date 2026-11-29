@@ -39,7 +39,7 @@ exports.getStationDetail = async (req, res) => {
 
 exports.createStation = async (req, res) => {
   try {
-    const ownerId = Number(req.body.owner_id || 0);
+    const ownerId = Number(req.body.owner_id || req.user?.id || 0);
     const name = (req.body.name || '').trim();
     const address = (req.body.address || '').trim();
     if (!ownerId || !name || !address) {
@@ -87,7 +87,7 @@ exports.updateStation = async (req, res) => {
 
 exports.toggleFavorite = async (req, res) => {
   try {
-    const userId = Number(req.body.user_id || 0);
+    const userId = Number(req.body.user_id || req.user?.id || 0);
     const stationId = Number(req.body.station_id || 0);
     if (!userId || !stationId) {
       return res.status(400).json({ success: false, message: 'user_id and station_id are required.' });

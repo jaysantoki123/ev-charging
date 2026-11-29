@@ -208,3 +208,51 @@ exports.updateProfile = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+exports.verifyToken = async (req, res) => {
+  try {
+    const user = await UserModel.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User no longer exists.' });
+    }
+    delete user.password_hash;
+    res.json({
+      success: true,
+      message: 'JWT token is valid.',
+      data: { valid: true, user, token_payload: req.user },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.refreshToken = async (req, res) => {
+  try {
+    let userId = req.user ? req.user.id : (req.body.user_id ? Number(req.body.user_id) : null);
+    if (!userId && req.body.email) {
+      const u = await UserModel.findByEmail(req.body.email);
+      if (u) userId = u.id;
+    }
+
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'Valid token, user_id, or email required.' });
+    }
+
+    const user = await UserModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    delete user.password_hash;
+    const token = signToken(user);
+    res.json({
+      success: true,
+      message: 'Token generated successfully.',
+      token,
+      data: user,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+

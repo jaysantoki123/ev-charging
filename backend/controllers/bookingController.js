@@ -5,9 +5,16 @@ const NotificationModel = require('../models/notificationModel');
 
 exports.listBookings = async (req, res) => {
   try {
+    const userId = req.query.user_id
+        ? Number(req.query.user_id)
+        : (req.user && req.user.role === 'driver' ? req.user.id : null);
+    const ownerId = req.query.owner_id
+        ? Number(req.query.owner_id)
+        : (req.user && req.user.role === 'owner' ? req.user.id : null);
+
     const rows = await BookingModel.findAll({
-      userId: req.query.user_id ? Number(req.query.user_id) : null,
-      ownerId: req.query.owner_id ? Number(req.query.owner_id) : null,
+      userId,
+      ownerId,
       status: req.query.status || null,
     });
     res.json({ success: true, data: rows });
@@ -18,7 +25,7 @@ exports.listBookings = async (req, res) => {
 
 exports.createBooking = async (req, res) => {
   try {
-    const userId = Number(req.body.user_id || 0);
+    const userId = Number(req.body.user_id || req.user?.id || 0);
     const stationId = Number(req.body.station_id || 0);
     if (!userId || !stationId) {
       return res.status(400).json({ success: false, message: 'user_id and station_id are required.' });

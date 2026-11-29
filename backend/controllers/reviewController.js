@@ -15,7 +15,7 @@ exports.listReviews = async (req, res) => {
 exports.createReview = async (req, res) => {
   try {
     const stationId = Number(req.body.station_id || 0);
-    const userId = Number(req.body.user_id || 0);
+    const userId = Number(req.body.user_id || req.user?.id || 0);
     const rating = Math.max(1, Math.min(5, Number(req.body.rating || 5)));
     const comment = (req.body.comment || '').trim();
 
