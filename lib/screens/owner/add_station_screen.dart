@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class AddStationScreen extends StatefulWidget {
   const AddStationScreen({super.key});
@@ -126,15 +128,37 @@ class _AddStationScreenState extends State<AddStationScreen> {
                   child: SizedBox(
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Station "${_nameController.text}" registered successfully!',
+                      onPressed: () async {
+                        final name = _nameController.text.trim();
+                        final addr = '${_addressController.text.trim()}, ${_cityController.text.trim()}';
+                        if (name.isEmpty) return;
+                        try {
+                          await ApiService.createStation({
+                            'owner_id': SessionManager.userId,
+                            'name': name,
+                            'address': addr,
+                            'open_hours': _is24x7 ? '24/7 Open' : '06:00 AM - 11:00 PM',
+                            'amenities': [
+                              if (_hasWifi) 'WiFi',
+                              if (_hasCafe) 'Cafe',
+                              if (_hasRestrooms) 'Restroom',
+                              if (_hasShopping) 'Shopping',
+                            ].join(', '),
+                          });
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Station "$name" registered successfully!'),
+                              backgroundColor: const Color(0xFF006C49),
                             ),
-                          ),
-                        );
-                        Navigator.pop(context);
+                          );
+                          Navigator.pop(context, true);
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+                          );
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF006C49),

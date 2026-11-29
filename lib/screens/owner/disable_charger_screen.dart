@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
 
 class DisableChargerScreen extends StatefulWidget {
+  final int dbChargerId;
   final String chargerId;
 
   const DisableChargerScreen({
     super.key,
+    this.dbChargerId = 1,
     this.chargerId = 'VH-001',
   });
 
@@ -137,15 +140,29 @@ class _DisableChargerScreenState extends State<DisableChargerScreen> {
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Charger ${widget.chargerId} disabled for $_selectedDowntime ($_selectedReason)',
+                onPressed: () async {
+                  try {
+                    await ApiService.toggleChargerStatus(
+                      id: widget.dbChargerId,
+                      isEnabled: false,
+                      status: 'Disabled',
+                      disableReason: '$_selectedReason ($_selectedDowntime)',
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Charger ${widget.chargerId} disabled for $_selectedDowntime ($_selectedReason)',
+                        ),
                       ),
-                    ),
-                  );
-                  Navigator.pop(context);
+                    );
+                    Navigator.pop(context, true);
+                  } catch (e) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+                    );
+                  }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFD97706),

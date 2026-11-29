@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/otp_verification_screen.dart';
+import '../services/api_service.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -10,6 +11,49 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final TextEditingController _emailController = TextEditingController();
+  bool _isSending = false;
+
+  Future<void> _sendOtp() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your email address.')),
+      );
+      return;
+    }
+
+    setState(() => _isSending = true);
+    try {
+      final res = await ApiService.sendForgotPasswordOtp(email);
+      final otpPreview = '${res['otp_preview'] ?? ''}';
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('OTP sent to $email (Code: $otpPreview)'),
+          backgroundColor: _brandGreen,
+        ),
+      );
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => OtpVerificationScreen(
+            email: email,
+            otpPreview: otpPreview,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
 
   // ── Design tokens (same palette as login / register) ──────────────────────
   static const Color _brandGreen   = Color(0xFF1FA463);
@@ -234,12 +278,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       width: double.infinity,
                       height: 50.0,
                       child: ElevatedButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const OtpVerificationScreen(),
-                          ),
-                        ),
+                        onPressed: _isSending ? null : _sendOtp,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _buttonGreen,
                           foregroundColor: Colors.white,

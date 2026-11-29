@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'disable_charger_screen.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
 
 class EditChargerScreen extends StatefulWidget {
+  final int dbChargerId;
   final String chargerId;
   final String connectorType;
 
   const EditChargerScreen({
     super.key,
+    this.dbChargerId = 1,
     this.chargerId = 'Charger VH-001',
     this.connectorType = 'Type 2 (AC)',
   });
@@ -133,11 +136,27 @@ class _EditChargerScreenState extends State<EditChargerScreen> {
                   child: SizedBox(
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Charger specifications updated!')),
-                        );
-                        Navigator.pop(context);
+                      onPressed: () async {
+                        try {
+                          await ApiService.updateCharger(widget.dbChargerId, {
+                            'name': _nameController.text.trim(),
+                            'connector_type': _selectedConnector,
+                            'power_kw': int.tryParse(_powerController.text.trim()) ?? 50,
+                          });
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Charger specifications updated!'),
+                              backgroundColor: Color(0xFF006C49),
+                            ),
+                          );
+                          Navigator.pop(context, true);
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+                          );
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF006C49),

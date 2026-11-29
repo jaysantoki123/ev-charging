@@ -3,6 +3,8 @@ import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 import 'main_screen.dart';
 import 'owner/owner_main_screen.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool initialAsOwner;
@@ -15,6 +17,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
+  bool _isLoading = false;
   late bool _isStationOwner;
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -41,6 +44,9 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_isStationOwner) {
       _emailController.text = 'alex.rivera@volthub.com';
       _passwordController.text = 'password123';
+    } else {
+      _emailController.text = 'ujwal@mku.ac.in';
+      _passwordController.text = 'password123';
     }
   }
 
@@ -48,7 +54,9 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _isStationOwner = asOwner;
       if (_isStationOwner) {
-        if (_emailController.text.isEmpty || _emailController.text == 'driver@voltnetwork.com') {
+        if (_emailController.text.isEmpty ||
+            _emailController.text == 'driver@voltnetwork.com' ||
+            _emailController.text == 'ujwal@mku.ac.in') {
           _emailController.text = 'alex.rivera@volthub.com';
         }
         if (_passwordController.text.isEmpty) {
@@ -56,27 +64,48 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } else {
         if (_emailController.text == 'alex.rivera@volthub.com') {
-          _emailController.text = 'driver@voltnetwork.com';
+          _emailController.text = 'ujwal@mku.ac.in';
         }
       }
     });
   }
 
-  void _performLogin() {
-    if (_isStationOwner) {
+  Future<void> _performLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter email and password.')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final user = await ApiService.login(
+        email: email,
+        password: password,
+        role: _isStationOwner ? 'owner' : 'driver',
+      );
+      await SessionManager.saveUser(user);
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => const OwnerMainScreen(),
+          builder: (context) =>
+              _isStationOwner ? const OwnerMainScreen() : const MainScreen(),
         ),
       );
-    } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const MainScreen(),
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFDC2626),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -493,7 +522,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             width: double.infinity,
                             height: 50.0,
                             child: ElevatedButton(
-                              onPressed: _performLogin,
+                              onPressed: _isLoading ? null : _performLogin,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _isStationOwner ? _ownerGreen : _buttonGreen,
                                 foregroundColor: Colors.white,
@@ -502,7 +531,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                   borderRadius: BorderRadius.circular(12.0),
                                 ),
                               ),
-                              child: Row(
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(

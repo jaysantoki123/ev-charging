@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import '../widgets/app_overflow_menu.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
 
 class AddReviewScreen extends StatefulWidget {
+  final int stationId;
   final String stationName;
 
   const AddReviewScreen({
     super.key,
+    this.stationId = 1,
     this.stationName = 'GreenVolt Charging Hub',
   });
 
@@ -15,6 +19,7 @@ class AddReviewScreen extends StatefulWidget {
 
 class _AddReviewScreenState extends State<AddReviewScreen> {
   int _rating = 5;
+  bool _isSubmitting = false;
   final TextEditingController _titleController =
       TextEditingController(text: 'Fast and hassle-free charging');
   final TextEditingController _descController = TextEditingController(
@@ -378,15 +383,46 @@ class _AddReviewScreenState extends State<AddReviewScreen> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Thank you! Your review has been submitted.'),
-                      backgroundColor: Color(0xFF006C49),
-                    ),
-                  );
-                  Navigator.pop(context);
-                },
+                onPressed: _isSubmitting
+                    ? null
+                    : () async {
+                        final comment = _descController.text.trim().isNotEmpty
+                            ? _descController.text.trim()
+                            : _titleController.text.trim();
+                        if (comment.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Please enter your review comment.')),
+                          );
+                          return;
+                        }
+                        setState(() => _isSubmitting = true);
+                        try {
+                          await ApiService.createReview(
+                            stationId: widget.stationId,
+                            userId: SessionManager.userId,
+                            rating: _rating,
+                            comment: comment,
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Thank you! Your review has been submitted.'),
+                              backgroundColor: Color(0xFF006C49),
+                            ),
+                          );
+                          Navigator.pop(context, true);
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(e.toString()),
+                              backgroundColor: const Color(0xFFDC2626),
+                            ),
+                          );
+                        } finally {
+                          if (mounted) setState(() => _isSubmitting = false);
+                        }
+                      },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF006C49),
                   shape: RoundedRectangleBorder(

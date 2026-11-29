@@ -7,9 +7,46 @@ import 'bookings_screen.dart';
 import 'owner/owner_main_screen.dart';
 import 'login_screen.dart';
 import '../widgets/app_overflow_menu.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  int _bookingCount = 0;
+  int _completedCount = 0;
+  double _energyKwh = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final user = await ApiService.getUserProfile(SessionManager.userId);
+      await SessionManager.saveUser(user);
+      final bookings = await ApiService.getBookings(userId: SessionManager.userId);
+      double energy = 0;
+      int completed = 0;
+      for (final b in bookings) {
+        energy += double.tryParse('${b['energy_kwh'] ?? 0}') ?? 0;
+        if (b['status'] == 'Completed') completed++;
+      }
+      if (!mounted) return;
+      setState(() {
+        _bookingCount = bookings.length;
+        _completedCount = completed;
+        _energyKwh = energy;
+      });
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,9 +122,9 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Ujjwal ramani',
-                    style: TextStyle(
+                  Text(
+                    SessionManager.userName,
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -97,12 +134,12 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.mail_outline_rounded, size: 14, color: Color(0xFF6B7E72)),
-                      SizedBox(width: 4),
+                    children: [
+                      const Icon(Icons.mail_outline_rounded, size: 14, color: Color(0xFF6B7E72)),
+                      const SizedBox(width: 4),
                       Text(
-                        'ujwal@mku.ac.in',
-                        style: TextStyle(
+                        SessionManager.userEmail,
+                        style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12.5,
                           color: Color(0xFF6B7E72),
@@ -113,12 +150,12 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.phone_outlined, size: 14, color: Color(0xFF6B7E72)),
-                      SizedBox(width: 4),
+                    children: [
+                      const Icon(Icons.phone_outlined, size: 14, color: Color(0xFF6B7E72)),
+                      const SizedBox(width: 4),
                       Text(
-                        '+91 98765 43210',
-                        style: TextStyle(
+                        SessionManager.userPhone,
+                        style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12.5,
                           color: Color(0xFF6B7E72),
@@ -130,11 +167,14 @@ class ProfileScreen extends StatelessWidget {
                   SizedBox(
                     height: 38,
                     child: OutlinedButton(
-                      onPressed: () {
-                        Navigator.push(
+                      onPressed: () async {
+                        final updated = await Navigator.push(
                           context,
                           MaterialPageRoute(builder: (context) => const EditProfileScreen()),
                         );
+                        if (updated == true && mounted) {
+                          setState(() {});
+                        }
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF006C49),
@@ -166,7 +206,7 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _buildStatTile(
-                    count: '18',
+                    count: '$_bookingCount',
                     label: 'BOOKINGS',
                     icon: Icons.calendar_today_outlined,
                   ),
@@ -174,7 +214,7 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _buildStatTile(
-                    count: '16',
+                    count: '$_completedCount',
                     label: 'SESSIONS',
                     icon: Icons.power_outlined,
                   ),
@@ -186,7 +226,7 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _buildStatTile(
-                    count: '248 kWh',
+                    count: '${_energyKwh.toStringAsFixed(0)} kWh',
                     label: 'ENERGY',
                     icon: Icons.bolt,
                   ),
@@ -194,9 +234,9 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _buildStatTile(
-                    count: '12',
-                    label: 'REVIEWS',
-                    icon: Icons.star_border_rounded,
+                    count: '₹${SessionManager.walletBalance.toStringAsFixed(0)}',
+                    label: 'WALLET',
+                    icon: Icons.account_balance_wallet_outlined,
                   ),
                 ),
               ],
@@ -598,7 +638,9 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
+                        await SessionManager.clear();
+                        if (!context.mounted) return;
                         Navigator.of(dialogCtx).pop();
                         Navigator.pushAndRemoveUntil(
                           context,

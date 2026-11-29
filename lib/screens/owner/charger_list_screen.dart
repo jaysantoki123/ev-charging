@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'add_charger_screen.dart';
 import 'charging_details_screen.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class ChargerListScreen extends StatefulWidget {
+  final int? stationId;
   final String stationName;
 
   const ChargerListScreen({
     super.key,
+    this.stationId,
     this.stationName = 'Downtown Hub - Block A',
   });
 
@@ -16,70 +20,60 @@ class ChargerListScreen extends StatefulWidget {
 }
 
 class _ChargerListScreenState extends State<ChargerListScreen> {
-  String _selectedFilter = 'All (12)';
+  String _selectedFilter = 'All';
 
-  final List<Map<String, dynamic>> _chargers = [
-    {
-      'id': 'VH-001',
-      'connector': 'CCS2 (150kW)',
-      'status': 'AVAILABLE',
-      'statusColor': const Color(0xFF16A34A),
-      'statusBg': const Color(0xFFDCFCE7),
-      'icon': Icons.power_rounded,
-      'iconColor': const Color(0xFF16A34A),
-      'category': 'Available',
-    },
-    {
-      'id': 'VH-002',
-      'connector': 'CCS2 (150kW)',
-      'status': 'IN USE',
-      'statusColor': const Color(0xFF0284C7),
-      'statusBg': const Color(0xFFE0F2FE),
-      'icon': Icons.bolt_rounded,
-      'iconColor': const Color(0xFF0284C7),
-      'category': 'In Use',
-    },
-    {
-      'id': 'VH-003',
-      'connector': 'CHAdeMO (50kW)',
-      'status': 'MAINTENANCE',
-      'statusColor': const Color(0xFFD97706),
-      'statusBg': const Color(0xFFFEF3C7),
-      'icon': Icons.build_rounded,
-      'iconColor': const Color(0xFFD97706),
-      'category': 'Offline',
-    },
-    {
-      'id': 'VH-004',
-      'connector': 'CCS2 (150kW)',
-      'status': 'DISABLED',
-      'statusColor': const Color(0xFFDC2626),
-      'statusBg': const Color(0xFFFEE2E2),
-      'icon': Icons.power_off_rounded,
-      'iconColor': const Color(0xFFDC2626),
-      'category': 'Offline',
-    },
-    {
-      'id': 'VH-005',
-      'connector': 'Type 2 (22kW AC)',
-      'status': 'AVAILABLE',
-      'statusColor': const Color(0xFF16A34A),
-      'statusBg': const Color(0xFFDCFCE7),
-      'icon': Icons.power_rounded,
-      'iconColor': const Color(0xFF16A34A),
-      'category': 'Available',
-    },
-    {
-      'id': 'VH-006',
-      'connector': 'CCS2 (150kW)',
-      'status': 'IN USE',
-      'statusColor': const Color(0xFF0284C7),
-      'statusBg': const Color(0xFFE0F2FE),
-      'icon': Icons.bolt_rounded,
-      'iconColor': const Color(0xFF0284C7),
-      'category': 'In Use',
-    },
-  ];
+  List<Map<String, dynamic>> _chargers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChargers();
+  }
+
+  Future<void> _loadChargers() async {
+    try {
+      final rows = await ApiService.getChargers(
+        stationId: widget.stationId,
+        ownerId: widget.stationId == null ? SessionManager.userId : null,
+      );
+      final mapped = rows.map((c) {
+        final rawStatus = (c['status'] ?? 'Available').toString();
+        final isEnabled = c['is_enabled'] == 1 || c['is_enabled'] == true;
+        Color statusColor = const Color(0xFF16A34A);
+        Color statusBg = const Color(0xFFDCFCE7);
+        IconData icon = Icons.power_rounded;
+        String category = 'Available';
+        String displayStatus = 'AVAILABLE';
+
+        if (!isEnabled || rawStatus == 'Disabled' || rawStatus == 'Offline') {
+          statusColor = const Color(0xFFDC2626);
+          statusBg = const Color(0xFFFEE2E2);
+          icon = Icons.power_off_rounded;
+          category = 'Offline';
+          displayStatus = rawStatus.toUpperCase();
+        } else if (rawStatus == 'Charging' || rawStatus == 'Occupied') {
+          statusColor = const Color(0xFF0284C7);
+          statusBg = const Color(0xFFE0F2FE);
+          icon = Icons.bolt_rounded;
+          category = 'In Use';
+          displayStatus = 'IN USE';
+        }
+        return {
+          'dbId': c['id'],
+          'id': '${c['name'] ?? 'Charger'}',
+          'connector': '${c['connector_type'] ?? 'CCS2'} (${c['power_kw'] ?? 120}kW)',
+          'status': displayStatus,
+          'statusColor': statusColor,
+          'statusBg': statusBg,
+          'icon': icon,
+          'iconColor': statusColor,
+          'category': category,
+        };
+      }).toList();
+      if (!mounted) return;
+      setState(() => _chargers = mapped);
+    } catch (_) {}
+  }
 
   List<Map<String, dynamic>> get _filteredChargers {
     if (_selectedFilter.startsWith('All')) return _chargers;

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'owner_schedule_screen.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class OwnerBookingsScreen extends StatefulWidget {
   const OwnerBookingsScreen({super.key});
@@ -14,53 +16,46 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
-  final List<Map<String, dynamic>> _bookings = [
-    {
-      'time': '09:00 AM',
-      'name': 'Marcus Chen',
-      'vehicle': 'Tesla Model 3 • Bay 04',
-      'status': 'Completed',
-      'badgeColor': const Color(0xFF16A34A),
-      'badgeBg': const Color(0xFFDCFCE7),
-      'icon': Icons.check_circle_rounded,
-    },
-    {
-      'time': '10:30 AM',
-      'name': 'Sarah Jenkins',
-      'vehicle': 'Ford F-150 Lightning • Bay 02',
-      'status': 'Charging Now',
-      'badgeColor': const Color(0xFF0284C7),
-      'badgeBg': const Color(0xFFE0F2FE),
-      'icon': Icons.bolt_rounded,
-    },
-    {
-      'time': '11:45 AM',
-      'name': 'Riverside Logistics',
-      'vehicle': 'Rivian EDV • Bay 01',
-      'status': 'Upcoming',
-      'badgeColor': const Color(0xFFD97706),
-      'badgeBg': const Color(0xFFFEF3C7),
-      'icon': Icons.schedule_rounded,
-    },
-    {
-      'time': '01:15 PM',
-      'name': 'Elena Rodriguez',
-      'vehicle': 'Hyundai Ioniq 5 • Bay 04',
-      'status': 'Upcoming',
-      'badgeColor': const Color(0xFFD97706),
-      'badgeBg': const Color(0xFFFEF3C7),
-      'icon': Icons.schedule_rounded,
-    },
-    {
-      'time': '02:30 PM',
-      'name': 'Dr. Smith',
-      'vehicle': 'Porsche Taycan • Bay 03',
-      'status': 'Upcoming',
-      'badgeColor': const Color(0xFFD97706),
-      'badgeBg': const Color(0xFFFEF3C7),
-      'icon': Icons.schedule_rounded,
-    },
-  ];
+  List<Map<String, dynamic>> _bookings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBookings();
+  }
+
+  Future<void> _loadBookings() async {
+    try {
+      final rows = await ApiService.getBookings(ownerId: SessionManager.userId);
+      final mapped = rows.map((b) {
+        final status = (b['status'] ?? 'Upcoming').toString();
+        Color badgeColor = const Color(0xFFD97706);
+        Color badgeBg = const Color(0xFFFEF3C7);
+        IconData icon = Icons.schedule_rounded;
+        if (status == 'Completed') {
+          badgeColor = const Color(0xFF16A34A);
+          badgeBg = const Color(0xFFDCFCE7);
+          icon = Icons.check_circle_rounded;
+        } else if (status == 'Charging Now' || status == 'Active') {
+          badgeColor = const Color(0xFF0284C7);
+          badgeBg = const Color(0xFFE0F2FE);
+          icon = Icons.bolt_rounded;
+        }
+        return {
+          'id': b['id'],
+          'time': (b['time_slot'] ?? '').toString(),
+          'name': (b['driver_name'] ?? 'Driver').toString(),
+          'vehicle': '${b['vehicle_info'] ?? 'EV'} • ${b['charger_name'] ?? 'Bay 01'}',
+          'status': status,
+          'badgeColor': badgeColor,
+          'badgeBg': badgeBg,
+          'icon': icon,
+        };
+      }).toList();
+      if (!mounted) return;
+      setState(() => _bookings = mapped);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {

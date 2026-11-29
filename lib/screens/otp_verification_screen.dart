@@ -1,20 +1,82 @@
 import 'package:flutter/material.dart';
 import '../theme/kinetic_design_system.dart';
 import '../screens/reset_password_screen.dart';
+import '../services/api_service.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
-  const OtpVerificationScreen({super.key});
+  final String email;
+  final String? otpPreview;
+
+  const OtpVerificationScreen({
+    super.key,
+    this.email = 'ujwal@mku.ac.in',
+    this.otpPreview,
+  });
 
   @override
   State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
-  
-  final List<TextEditingController> _controllers = 
+  bool _isVerifying = false;
+  final List<TextEditingController> _controllers =
       List.generate(4, (index) => TextEditingController());
-  final List<FocusNode> _focusNodes = 
+  final List<FocusNode> _focusNodes =
       List.generate(4, (index) => FocusNode());
+
+  Future<void> _resendOtp() async {
+    try {
+      final res = await ApiService.sendForgotPasswordOtp(widget.email);
+      final otpPreview = '${res['otp_preview'] ?? ''}';
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('New OTP sent to ${widget.email} (Code: $otpPreview)'),
+          backgroundColor: KineticColors.brandGreen,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+      );
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final code = _controllers.map((c) => c.text.trim()).join();
+    if (code.length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter the 4-digit OTP.')),
+      );
+      return;
+    }
+
+    setState(() => _isVerifying = true);
+    try {
+      await ApiService.verifyOtp(email: widget.email, otp: code);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ResetPasswordScreen(
+            email: widget.email,
+            otp: code,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isVerifying = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -174,7 +236,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               
               // Resend OTP
               TextButton(
-                onPressed: () {},
+                onPressed: _resendOtp,
                 style: TextButton.styleFrom(
                   foregroundColor: KineticColors.brandGreen,
                 ),
@@ -195,14 +257,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 width: double.infinity,
                 height: 54.0,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ResetPasswordScreen(),
-                          ),
-                        ), // Leave active to show styling, or null for disabled
+                  onPressed: _isVerifying ? null : _verifyOtp,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: KineticColors.disabledButton,
+                    backgroundColor: KineticColors.brandGreen,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(

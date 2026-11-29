@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'notifications_screen.dart';
 import 'station_detail_screen.dart';
 import '../widgets/app_overflow_menu.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
 
 class HomeScreen extends StatefulWidget {
   final Function(int)? onTabChange;
@@ -13,6 +15,39 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  String _firstName = 'Driver';
+  String _vehicleName = SessionManager.vehicleName;
+  int _batteryPercent = SessionManager.batteryPercent;
+  int _rangeKm = SessionManager.rangeKm;
+  int _unreadNotifications = 0;
+  List<Map<String, dynamic>> _recentBookings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _firstName = SessionManager.userName.split(' ').first;
+    _loadDashboard();
+  }
+
+  Future<void> _loadDashboard() async {
+    try {
+      final data = await ApiService.getDriverDashboard(SessionManager.userId);
+      final user = data['user'] as Map<String, dynamic>?;
+      if (user != null) {
+        await SessionManager.saveUser(user);
+      }
+      final bookings = await ApiService.getBookings(userId: SessionManager.userId);
+      if (!mounted) return;
+      setState(() {
+        _firstName = SessionManager.userName.split(' ').first;
+        _vehicleName = SessionManager.vehicleName;
+        _batteryPercent = SessionManager.batteryPercent;
+        _rangeKm = SessionManager.rangeKm;
+        _unreadNotifications = int.tryParse('${data['unread_notifications'] ?? 0}') ?? 0;
+        _recentBookings = bookings.take(2).toList();
+      });
+    } catch (_) {}
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -41,25 +76,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Color(0xFF16201A),
                   size: 22,
                 ),
-                Positioned(
-                  top: -2,
-                  right: -2,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Text(
-                      '3',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
+                if (_unreadNotifications > 0)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEF4444),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$_unreadNotifications',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
             onPressed: () {
@@ -84,8 +120,8 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
+                  children: [
+                    const Text(
                       'ENERGY OVERVIEW',
                       style: TextStyle(
                         fontFamily: 'Inter',
@@ -95,10 +131,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         letterSpacing: 1.0,
                       ),
                     ),
-                    SizedBox(height: 3),
+                    const SizedBox(height: 3),
                     Text(
-                      'Hello, Alex!',
-                      style: TextStyle(
+                      'Hello, $_firstName!',
+                      style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -158,13 +194,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Tesla Model 3',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                      Flexible(
+                        child: Text(
+                          _vehicleName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                       Container(
@@ -173,9 +212,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: const Color(0xFF006C49),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text(
-                          '• 80% Battery',
-                          style: TextStyle(
+                        child: Text(
+                          '• $_batteryPercent% Battery',
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -197,11 +236,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.bolt, color: Color(0xFF10B981), size: 28),
+                      children: [
+                        const Icon(Icons.bolt, color: Color(0xFF10B981), size: 28),
                         Text(
-                          '180',
-                          style: TextStyle(
+                          '$_rangeKm',
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
@@ -209,8 +248,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             height: 1.1,
                           ),
                         ),
-                        Text(
-                          'EST. MILES RANGE',
+                        const Text(
+                          'EST. KM RANGE',
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 8,
@@ -344,37 +383,35 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 12),
 
-            _buildActivityItem(
-              title: 'GreenGrid Central',
-              time: 'Yesterday, 4:15 PM',
-              price: '\$12.40',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const StationDetailScreen(
-                      stationName: 'GreenGrid Central',
+            if (_recentBookings.isEmpty)
+              _buildActivityItem(
+                title: 'No recent sessions yet',
+                time: 'Book a slot to start charging',
+                price: '₹0',
+                onTap: () {
+                  if (widget.onTabChange != null) widget.onTabChange!(1);
+                },
+              )
+            else
+              ..._recentBookings.map((b) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _buildActivityItem(
+                      title: (b['station_name'] ?? 'Charging Station').toString(),
+                      time: '${(b['booking_date'] ?? '').toString().split('T').first} • ${b['time_slot'] ?? ''}',
+                      price: '₹${b['estimated_cost'] ?? '0'}',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => StationDetailScreen(
+                              stationId: int.tryParse('${b['station_id'] ?? 1}') ?? 1,
+                              stationName: (b['station_name'] ?? 'Charging Station').toString(),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            _buildActivityItem(
-              title: 'VoltHub Plaza',
-              time: 'Oct 24, 11:20 AM',
-              price: '\$18.95',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const StationDetailScreen(
-                      stationName: 'VoltHub Plaza',
-                    ),
-                  ),
-                );
-              },
-            ),
+                  )),
 
             const SizedBox(height: 18),
 

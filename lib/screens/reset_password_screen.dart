@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import '../theme/kinetic_design_system.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
+import 'login_screen.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
+  final String? email;
+  final String? otp;
+
+  const ResetPasswordScreen({super.key, this.email, this.otp});
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -11,9 +17,59 @@ class ResetPasswordScreen extends StatefulWidget {
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool _obscureNewPassword = true;
   bool _obscureConfirmPassword = true;
-  
+  bool _isUpdating = false;
+
   final TextEditingController _newPasswordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
+
+  Future<void> _updatePassword() async {
+    final newPwd = _newPasswordController.text;
+    final confirmPwd = _confirmPasswordController.text;
+    if (newPwd.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password must be at least 6 characters.')),
+      );
+      return;
+    }
+    if (newPwd != confirmPwd) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passwords do not match.')),
+      );
+      return;
+    }
+
+    setState(() => _isUpdating = true);
+    try {
+      final targetEmail = widget.email ?? SessionManager.userEmail;
+      await ApiService.resetPassword(
+        email: targetEmail,
+        newPassword: newPwd,
+        otp: widget.otp,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Password updated successfully! Please log in.'),
+          backgroundColor: Color(0xFF006C49),
+        ),
+      );
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isUpdating = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -275,7 +331,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 width: double.infinity,
                 height: 54.0,
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: _isUpdating ? null : _updatePassword,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0F172A), // Very dark blue/black matching the image
                     foregroundColor: Colors.white,

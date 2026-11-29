@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'booking_summary_screen.dart';
 import 'main_screen.dart';
+import 'navigation_screen.dart';
 import '../widgets/app_overflow_menu.dart';
 
 class BookingSuccessfulScreen extends StatelessWidget {
   final String bookingId;
   final String stationName;
+  final String stationAddress;
+  final double latitude;
+  final double longitude;
   final String date;
   final String time;
 
   const BookingSuccessfulScreen({
     super.key,
     this.bookingId = 'BK-10542',
-    this.stationName = 'GreenVolt Charging Hub',
+    this.stationName = 'Gujarat EV Charging Hub',
+    this.stationAddress = 'SG Highway, Ahmedabad, Gujarat',
+    this.latitude = 23.0225,
+    this.longitude = 72.5714,
     this.date = 'Today, 28 July',
     this.time = '5:30 PM',
   });
@@ -299,10 +307,15 @@ class BookingSuccessfulScreen extends StatelessWidget {
               height: 52,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  Navigator.pushAndRemoveUntil(
+                  Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const MainScreen(initialIndex: 1)),
-                    (route) => false,
+                    MaterialPageRoute(
+                      builder: (context) => NavigationScreen(
+                        stationName: stationName,
+                        stationAddress: stationAddress,
+                        destination: LatLng(latitude, longitude),
+                      ),
+                    ),
                   );
                 },
                 icon: const Icon(Icons.navigation_outlined, size: 20, color: Colors.white),

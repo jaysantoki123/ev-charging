@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'owner_notifications_screen.dart';
 import '../login_screen.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/session_manager.dart';
 
 class OwnerProfileScreen extends StatelessWidget {
   final VoidCallback? onSwitchToDriverMode;
@@ -99,9 +100,9 @@ class OwnerProfileScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Alex Rivera',
-                    style: TextStyle(
+                  Text(
+                    SessionManager.userName,
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -109,9 +110,9 @@ class OwnerProfileScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  const Text(
-                    'VoltHub Network Operator • Partner ID #9042',
-                    style: TextStyle(
+                  Text(
+                    '${SessionManager.companyName} • Partner ID #${SessionManager.userId}',
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12,
                       color: Color(0xFF64748B),
@@ -430,7 +431,9 @@ class OwnerProfileScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
+                        await SessionManager.clear();
+                        if (!context.mounted) return;
                         Navigator.of(dialogCtx).pop();
                         Navigator.pushAndRemoveUntil(
                           context,

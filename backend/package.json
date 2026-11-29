@@ -1,0 +1,19 @@
+{
+  "name": "ev-charging-backend",
+  "version": "1.0.0",
+  "description": "Node.js Express + MySQL backend for VoltNetwork EV Charging Flutter app",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^10.0.0",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^8.5.1",
+    "mysql2": "^2.3.3",
+    "swagger-ui-express": "^4.6.3"
+  }
+}

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'add_review_screen.dart';
 import '../widgets/app_overflow_menu.dart';
+import '../services/api_service.dart';
 
 class StationReviewsScreen extends StatefulWidget {
+  final int stationId;
   final String stationName;
   final String rating;
   final String reviewsCount;
 
   const StationReviewsScreen({
     super.key,
+    this.stationId = 1,
     this.stationName = 'GreenVolt Charging Hub',
     this.rating = '4.8',
     this.reviewsCount = '324',
@@ -22,35 +25,31 @@ class _StationReviewsScreenState extends State<StationReviewsScreen> {
   int _selectedFilterIndex = 0;
   final List<String> _filters = ['All', '5★', '4★', '3★', 'Latest', 'Helpful'];
 
-  final List<Map<String, dynamic>> _reviews = [
-    {
-      'author': 'Rahul Patel',
-      'time': '2 days ago',
-      'rating': 5,
-      'title': 'Fast charging',
-      'body':
-          'Clean station, helpful staff. Charging started immediately. The 150kW speed was maintained throughout the session. Very impressed with the ease of payment via the app.',
-      'helpful': 14,
-    },
-    {
-      'author': 'Sarah Jenkins',
-      'time': '1 week ago',
-      'rating': 4,
-      'title': 'Reliable Location',
-      'body':
-          'One of the few spots where all four chargers actually work! The lounge nearby has decent coffee while you wait. Docked one star because the parking area was slightly cluttered.',
-      'helpful': 8,
-    },
-    {
-      'author': 'David Chen',
-      'time': '3 days ago',
-      'rating': 5,
-      'title': 'Top tier service',
-      'body':
-          'Best station in the city. The interface on the chargers themselves is very modern. App integration is seamless. No issues whatsoever.',
-      'helpful': 22,
-    },
-  ];
+  List<Map<String, dynamic>> _reviews = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReviews();
+  }
+
+  Future<void> _loadReviews() async {
+    try {
+      final rows = await ApiService.getReviews(stationId: widget.stationId);
+      final mapped = rows.map((r) {
+        return {
+          'author': (r['user_name'] ?? 'Driver').toString(),
+          'time': (r['created_at'] ?? '').toString().split('T').first,
+          'rating': int.tryParse('${r['rating'] ?? 5}') ?? 5,
+          'title': '${r['rating'] ?? 5}★ Verified Review',
+          'body': (r['comment'] ?? '').toString(),
+          'helpful': 1,
+        };
+      }).toList();
+      if (!mounted) return;
+      setState(() => _reviews = mapped);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,13 +78,19 @@ class _StationReviewsScreenState extends State<StationReviewsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
+        onPressed: () async {
+          final added = await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => AddReviewScreen(stationName: widget.stationName),
+              builder: (context) => AddReviewScreen(
+                stationId: widget.stationId,
+                stationName: widget.stationName,
+              ),
             ),
           );
+          if (added == true) {
+            _loadReviews();
+          }
         },
         backgroundColor: const Color(0xFF006C49),
         child: const Icon(Icons.edit_outlined, color: Colors.white),

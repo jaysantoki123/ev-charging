@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'main_screen.dart';
 import 'owner/owner_main_screen.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
 
 class RegisterScreen extends StatefulWidget {
   final bool initialAsOwner;
@@ -15,6 +17,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _agreedToTerms = false;
+  bool _isLoading = false;
   late bool _isStationOwner;
 
   final TextEditingController _nameController = TextEditingController();
@@ -41,6 +44,57 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void initState() {
     super.initState();
     _isStationOwner = widget.initialAsOwner;
+  }
+
+  Future<void> _performRegister() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final confirm = _confirmController.text;
+    final company = _companyController.text.trim();
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill in name, email, and password.')),
+      );
+      return;
+    }
+    if (password != confirm) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passwords do not match.')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final user = await ApiService.register(
+        name: name,
+        email: email,
+        password: password,
+        role: _isStationOwner ? 'owner' : 'driver',
+        companyName: company,
+      );
+      await SessionManager.saveUser(user);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              _isStationOwner ? const OwnerMainScreen() : const MainScreen(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -485,24 +539,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       width: double.infinity,
                       height: 50.0,
                       child: ElevatedButton(
-                        onPressed: _agreedToTerms
-                            ? () {
-                                if (_isStationOwner) {
-                                  Navigator.pushReplacement(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const OwnerMainScreen(),
-                                    ),
-                                  );
-                                } else {
-                                  Navigator.pushReplacement(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const MainScreen(),
-                                    ),
-                                  );
-                                }
-                              }
+                        onPressed: (_agreedToTerms && !_isLoading)
+                            ? _performRegister
                             : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _isStationOwner ? _ownerGreen : _buttonGreen,

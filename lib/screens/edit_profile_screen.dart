@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -8,11 +10,21 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  final TextEditingController _nameController = TextEditingController(text: 'Ujjwal ramani');
-  final TextEditingController _emailController = TextEditingController(text: 'ujwal@mku.ac.in');
-  final TextEditingController _phoneController = TextEditingController(text: '+91 98765 43210');
-  final TextEditingController _dobController = TextEditingController(text: '15 / 08 / 1998');
+  late final TextEditingController _nameController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _dobController;
   String _selectedGender = 'Male';
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: SessionManager.userName);
+    _emailController = TextEditingController(text: SessionManager.userEmail);
+    _phoneController = TextEditingController(text: SessionManager.userPhone);
+    _dobController = TextEditingController(text: SessionManager.vehicleName);
+  }
 
   @override
   void dispose() {
@@ -237,19 +249,49 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton.icon(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Profile updated successfully!'),
-                      backgroundColor: Color(0xFF006C49),
-                    ),
-                  );
-                  Navigator.pop(context);
-                },
-                icon: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
-                label: const Text(
-                  'Save Changes',
-                  style: TextStyle(
+                onPressed: _isSaving
+                    ? null
+                    : () async {
+                        setState(() => _isSaving = true);
+                        try {
+                          final updated = await ApiService.updateProfile(
+                            userId: SessionManager.userId,
+                            name: _nameController.text.trim(),
+                            phone: _phoneController.text.trim(),
+                            vehicleName: _dobController.text.trim(),
+                            vehiclePlate: SessionManager.vehiclePlate,
+                          );
+                          await SessionManager.saveUser(updated);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Profile updated successfully!'),
+                              backgroundColor: Color(0xFF006C49),
+                            ),
+                          );
+                          Navigator.pop(context, true);
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(e.toString()),
+                              backgroundColor: const Color(0xFFDC2626),
+                            ),
+                          );
+                        } finally {
+                          if (mounted) setState(() => _isSaving = false);
+                        }
+                      },
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+                label: Text(
+                  _isSaving ? 'Saving...' : 'Save Changes',
+                  style: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,

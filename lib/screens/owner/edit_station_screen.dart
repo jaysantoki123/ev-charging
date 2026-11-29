@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../services/api_service.dart';
 
 class EditStationScreen extends StatefulWidget {
+  final int stationId;
   final String stationName;
 
   const EditStationScreen({
     super.key,
+    this.stationId = 1,
     this.stationName = 'VoltHub Central',
   });
 
@@ -116,11 +119,24 @@ class _EditStationScreenState extends State<EditStationScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Station $_stationName settings saved successfully!')),
-                );
-                Navigator.pop(context);
+              onPressed: () async {
+                try {
+                  await ApiService.updateStation(widget.stationId, {
+                    'name': _stationName,
+                    'address': _location,
+                    'is_online': _publicVisibility,
+                  });
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Station $_stationName settings saved successfully!')),
+                  );
+                  Navigator.pop(context, true);
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+                  );
+                }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF006C49),

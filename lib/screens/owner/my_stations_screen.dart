@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'station_details_screen.dart';
 import 'add_station_screen.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class MyStationsScreen extends StatefulWidget {
   final bool showBackButton;
@@ -17,48 +19,38 @@ class _MyStationsScreenState extends State<MyStationsScreen> {
   String _searchQuery = '';
   String _activeFilter = 'All';
 
-  final List<Map<String, dynamic>> _stations = [
-    {
-      'id': '1',
-      'name': 'VoltHub Central',
-      'status': 'Online',
-      'isOnline': true,
-      'address': 'Downtown District, Sector 4',
-      'chargers': '11 Units (Level 2)',
-      'sessionsToday': '42 Sessions',
-      'revenue': '\$242.50',
-    },
-    {
-      'id': '2',
-      'name': 'EcoCharge Suburbs',
-      'status': 'Online',
-      'isOnline': true,
-      'address': 'Greenwood Ave, Lot 12',
-      'chargers': '4 Units (Level 2)',
-      'sessionsToday': '18 Sessions',
-      'revenue': '\$124.00',
-    },
-    {
-      'id': '3',
-      'name': 'Highway Express X',
-      'status': 'Offline',
-      'isOnline': false,
-      'address': 'Interstate 95, Exit 42',
-      'chargers': '12 Units (DC Fast)',
-      'sessionsToday': '0 Sessions',
-      'issue': 'Maintenance Fault: Issue Reported',
-    },
-    {
-      'id': '4',
-      'name': 'The Mall Plaza',
-      'status': 'Online',
-      'isOnline': true,
-      'address': 'Southside Mall, Level P2',
-      'chargers': '6 Units (Level 2)',
-      'sessionsToday': '24 Sessions',
-      'revenue': '\$186.20',
-    },
-  ];
+  List<Map<String, dynamic>> _stations = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStations();
+  }
+
+  Future<void> _loadStations() async {
+    try {
+      final rows = await ApiService.getStations(ownerId: SessionManager.userId);
+      final mapped = rows.map((s) {
+        final isOnline = s['is_online'] == 1 || s['is_online'] == true;
+        final total = s['total_chargers'] ?? 0;
+        final sessionsToday = s['sessions_today'] ?? 0;
+        final rev = double.tryParse('${s['total_revenue'] ?? 0}') ?? 0;
+        return {
+          'id': '${s['id']}',
+          'name': '${s['name'] ?? ''}',
+          'status': isOnline ? 'Online' : 'Offline',
+          'isOnline': isOnline,
+          'address': '${s['address'] ?? ''}',
+          'chargers': '$total Units (${s['type_badge'] ?? 'DC Fast'})',
+          'sessionsToday': '$sessionsToday Sessions',
+          'revenue': '₹${rev.toStringAsFixed(2)}',
+          if (!isOnline) 'issue': 'Station currently offline',
+        };
+      }).toList();
+      if (!mounted) return;
+      setState(() => _stations = mapped);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {

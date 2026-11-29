@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'reply_review_screen.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class OwnerReviewsScreen extends StatefulWidget {
   final bool showBackButton;
@@ -14,41 +16,35 @@ class OwnerReviewsScreen extends StatefulWidget {
 class _OwnerReviewsScreenState extends State<OwnerReviewsScreen> {
   String _selectedStationFilter = 'All Stations';
 
-  final List<Map<String, dynamic>> _reviews = [
-    {
-      'id': '1',
-      'name': 'Marcus Thompson',
-      'station': 'VoltHub Central',
-      'rating': 5,
-      'time': '2 hours ago',
-      'content':
-          'Excellent experience. Fast payment and easy connectivity once the charger was plugged. All the designated spots were clear.',
-      'hasReply': false,
-    },
-    {
-      'id': '2',
-      'name': 'Sarah Jenkins',
-      'station': 'VoltHub Central',
-      'rating': 4,
-      'time': 'Yesterday',
-      'content':
-          'Nice powerful fast charger. A bit busy around 5pm because cars are fully parked, but so glad we have DC fast chargers here.',
-      'hasReply': true,
-      'replyText':
-          'Thanks for the feedback Sarah! We are installing 2 more speed sockets next month to reduce evening queues.',
-      'showReply': true,
-    },
-    {
-      'id': '3',
-      'name': 'David Chen',
-      'station': 'EcoCharge Suburbs',
-      'rating': 5,
-      'time': 'Oct 04, 2026',
-      'content':
-          'The best place to charge. Top speed and clean area, simple payment system. Super simple and fast.',
-      'hasReply': false,
-    },
-  ];
+  List<Map<String, dynamic>> _reviews = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReviews();
+  }
+
+  Future<void> _loadReviews() async {
+    try {
+      final rows = await ApiService.getReviews(ownerId: SessionManager.userId);
+      final mapped = rows.map((r) {
+        final reply = (r['owner_reply'] ?? '').toString();
+        return {
+          'id': '${r['id']}',
+          'name': (r['user_name'] ?? 'Driver').toString(),
+          'station': (r['station_name'] ?? 'Station').toString(),
+          'rating': int.tryParse('${r['rating'] ?? 5}') ?? 5,
+          'time': (r['created_at'] ?? '').toString().split('T').first,
+          'content': (r['comment'] ?? '').toString(),
+          'hasReply': reply.isNotEmpty,
+          if (reply.isNotEmpty) 'replyText': reply,
+          'showReply': reply.isNotEmpty,
+        };
+      }).toList();
+      if (!mounted) return;
+      setState(() => _reviews = mapped);
+    } catch (_) {}
+  }
 
   List<Map<String, dynamic>> get _filteredReviews {
     if (_selectedStationFilter == 'All Stations') return _reviews;

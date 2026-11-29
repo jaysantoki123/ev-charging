@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
 
 class ReplyReviewScreen extends StatefulWidget {
+  final int reviewId;
   final String authorName;
   final String reviewText;
   final double rating;
@@ -9,6 +11,7 @@ class ReplyReviewScreen extends StatefulWidget {
 
   const ReplyReviewScreen({
     super.key,
+    this.reviewId = 1,
     this.authorName = 'Alex Johnson',
     this.reviewText =
         'The station was easy to find and the charging speed was great. However, one parking spot was blocked by an ICE car. Hope this can be improved!',
@@ -96,17 +99,32 @@ class _ReplyReviewScreenState extends State<ReplyReviewScreen> {
               width: double.infinity,
               height: 48,
               child: ElevatedButton.icon(
-                onPressed: () {
+                onPressed: () async {
                   if (_replyController.text.trim().isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Please write a reply first')),
                     );
                     return;
                   }
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Public response published successfully!')),
-                  );
-                  Navigator.pop(context);
+                  try {
+                    await ApiService.replyToReview(
+                      widget.reviewId,
+                      _replyController.text.trim(),
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Public response published successfully!'),
+                        backgroundColor: Color(0xFF006C49),
+                      ),
+                    );
+                    Navigator.pop(context, true);
+                  } catch (e) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+                    );
+                  }
                 },
                 icon: const Icon(Icons.send_rounded, size: 16, color: Colors.white),
                 label: const Text(

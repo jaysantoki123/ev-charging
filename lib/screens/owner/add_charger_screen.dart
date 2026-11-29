@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class AddChargerScreen extends StatefulWidget {
-  const AddChargerScreen({super.key});
+  final int? stationId;
+
+  const AddChargerScreen({super.key, this.stationId});
 
   @override
   State<AddChargerScreen> createState() => _AddChargerScreenState();
@@ -259,17 +263,41 @@ class _AddChargerScreenState extends State<AddChargerScreen> {
                   child: SizedBox(
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
                         if (_nameController.text.trim().isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Please enter a charger name/ID')),
                           );
                           return;
                         }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Charger ${_nameController.text} added successfully!')),
-                        );
-                        Navigator.pop(context);
+                        try {
+                          int targetStationId = widget.stationId ?? 0;
+                          if (targetStationId == 0) {
+                            final stations = await ApiService.getStations(ownerId: SessionManager.userId);
+                            targetStationId = stations.isNotEmpty
+                                ? (int.tryParse('${stations.first['id']}') ?? 1)
+                                : 1;
+                          }
+                          await ApiService.createCharger({
+                            'station_id': targetStationId,
+                            'name': _nameController.text.trim(),
+                            'connector_type': _selectedConnector ?? 'CCS2',
+                            'power_kw': _outputPower.round(),
+                          });
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Charger ${_nameController.text} added successfully!'),
+                              backgroundColor: const Color(0xFF006C49),
+                            ),
+                          );
+                          Navigator.pop(context, true);
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFDC2626)),
+                          );
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF006C49),

@@ -1,8 +1,69 @@
 import 'package:flutter/material.dart';
 import '../widgets/app_overflow_menu.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  bool _isLoading = true;
+  List<Map<String, dynamic>> _notifications = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    setState(() => _isLoading = true);
+    try {
+      final list = await ApiService.getNotifications(SessionManager.userId);
+      await ApiService.markNotificationRead(userId: SessionManager.userId);
+      if (!mounted) return;
+      setState(() {
+        _notifications = list;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  IconData _iconForType(String type) {
+    switch (type) {
+      case 'booking':
+        return Icons.check_circle_outline_rounded;
+      case 'charging':
+        return Icons.bolt_rounded;
+      case 'payment':
+        return Icons.receipt_long_rounded;
+      case 'alert':
+        return Icons.warning_amber_rounded;
+      default:
+        return Icons.notifications_active_outlined;
+    }
+  }
+
+  Color _colorForType(String type) {
+    switch (type) {
+      case 'booking':
+        return const Color(0xFF006C49);
+      case 'charging':
+        return const Color(0xFF2563EB);
+      case 'payment':
+        return const Color(0xFF7C3AED);
+      case 'alert':
+        return const Color(0xFFEF4444);
+      default:
+        return const Color(0xFF059669);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,132 +91,61 @@ class NotificationsScreen extends StatelessWidget {
           DriverOverflowMenu(),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ─── TODAY ───
-            const Text(
-              'TODAY',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF8A9A8E),
-                letterSpacing: 0.8,
-              ),
-            ),
-            const SizedBox(height: 10),
-            _buildNotificationCard(
-              icon: Icons.check_circle_outline_rounded,
-              iconColor: const Color(0xFF006C49),
-              iconBgColor: const Color(0xFFE8F7EE),
-              title: 'Booking Confirmed',
-              time: '5m ago',
-              description: 'Your slot at GreenVolt Hub is secured for 3:30 PM.',
-            ),
-            const SizedBox(height: 10),
-            _buildNotificationCard(
-              icon: Icons.bolt_rounded,
-              iconColor: const Color(0xFF2563EB),
-              iconBgColor: const Color(0xFFEFF6FF),
-              title: 'Charging Completed',
-              time: '1h ago',
-              description: 'Session at VoltHub Central is finished. 24.5 kWh delivered.',
-            ),
-            const SizedBox(height: 10),
-            _buildNotificationCard(
-              icon: Icons.location_on_outlined,
-              iconColor: const Color(0xFF059669),
-              iconBgColor: const Color(0xFFECFDF5),
-              title: 'New Station Nearby',
-              time: '4h ago',
-              description: 'VoltPark Express is now live 1.2km from you!',
-            ),
-
-            const SizedBox(height: 20),
-
-            // ─── YESTERDAY ───
-            const Text(
-              'YESTERDAY',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF8A9A8E),
-                letterSpacing: 0.8,
-              ),
-            ),
-            const SizedBox(height: 10),
-            _buildNotificationCard(
-              icon: Icons.receipt_long_rounded,
-              iconColor: const Color(0xFF7C3AED),
-              iconBgColor: const Color(0xFFF5F3FF),
-              title: 'Payment Successful',
-              time: 'Yesterday',
-              description: 'Payment of ₹358 for booking BK-10542 was successful.',
-            ),
-
-            const SizedBox(height: 20),
-
-            // ─── THIS WEEK ───
-            const Text(
-              'THIS WEEK',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF8A9A8E),
-                letterSpacing: 0.8,
-              ),
-            ),
-            const SizedBox(height: 10),
-            _buildNotificationCard(
-              icon: Icons.battery_alert_rounded,
-              iconColor: const Color(0xFFEF4444),
-              iconBgColor: const Color(0xFFFEF2F2),
-              title: 'Low Battery Alert',
-              time: '3 days ago',
-              description: 'Your battery is at 15%. Find a nearby station now.',
-            ),
-
-            const SizedBox(height: 36),
-
-            // ─── All Caught Up Footer ───
-            Center(
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF3F7F3),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.notifications_off_outlined,
-                      color: Color(0xFF8A9A8E),
-                      size: 24,
-                    ),
+      body: RefreshIndicator(
+        onRefresh: _loadNotifications,
+        color: const Color(0xFF006C49),
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator(color: Color(0xFF006C49)))
+            : _notifications.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.all(32),
+                    children: [
+                      const SizedBox(height: 80),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF3F7F3),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.notifications_off_outlined,
+                            color: Color(0xFF8A9A8E),
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'All caught up! New notifications about\nyour EV journey will appear here.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Color(0xFF8A9A8E),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _notifications.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final n = _notifications[index];
+                      final type = (n['type'] ?? 'system').toString();
+                      final color = _colorForType(type);
+                      return _buildNotificationCard(
+                        icon: _iconForType(type),
+                        iconColor: color,
+                        iconBgColor: color.withValues(alpha: 0.1),
+                        title: (n['title'] ?? 'Notification').toString(),
+                        time: (n['created_at'] ?? '').toString().split('T').first,
+                        description: (n['message'] ?? '').toString(),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'All caught up! New notifications about\nyour EV journey will appear here.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      color: Color(0xFF8A9A8E),
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-          ],
-        ),
       ),
     );
   }
@@ -179,12 +169,12 @@ class NotificationsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: iconBgColor,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: iconColor, size: 20),
+            child: Icon(icon, color: iconColor, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -194,13 +184,15 @@ class NotificationsScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF16201A),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF16201A),
+                        ),
                       ),
                     ),
                     Text(
@@ -213,14 +205,14 @@ class NotificationsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
                   description,
                   style: const TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: Color(0xFF6B7E72),
-                    height: 1.35,
+                    fontSize: 12.5,
+                    color: Color(0xFF5A5A6E),
+                    height: 1.4,
                   ),
                 ),
               ],

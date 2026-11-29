@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class OwnerNotificationsScreen extends StatefulWidget {
   const OwnerNotificationsScreen({super.key});
@@ -9,86 +11,98 @@ class OwnerNotificationsScreen extends StatefulWidget {
 
 class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
   String _selectedFilter = 'All Updates';
+  bool _isLoading = true;
+  List<Map<String, dynamic>> _notifications = [];
 
-  final List<Map<String, dynamic>> _notifications = [
-    {
-      'id': '1',
-      'category': 'Alerts',
-      'badge': 'Critical',
-      'badgeColor': const Color(0xFFDC2626),
-      'badgeBg': const Color(0xFFFEE2E2),
-      'icon': Icons.warning_amber_rounded,
-      'iconColor': const Color(0xFFDC2626),
-      'iconBg': const Color(0xFFFEF2F2),
-      'title': 'Charger VH-004 Offline',
-      'description':
-          'Hardware sensor failure detected at North Station. Maintenance required immediately.',
-      'time': '2m ago',
-      'actionText': 'Resolve Now ->',
-      'isRead': false,
-    },
-    {
-      'id': '2',
-      'category': 'Bookings',
-      'badge': 'Booking',
-      'badgeColor': const Color(0xFF0284C7),
-      'badgeBg': const Color(0xFFE0F2FE),
-      'icon': Icons.calendar_today_rounded,
-      'iconColor': const Color(0xFF0284C7),
-      'iconBg': const Color(0xFFF0F9FF),
-      'title': 'New Booking: John D.',
-      'description':
-          'Tesla Model 3 scheduled for DC Fast Charging today at 14:30, Bay 02 reserved.',
-      'time': '12m ago',
-      'actionText': 'View Details',
-      'isRead': false,
-    },
-    {
-      'id': '3',
-      'category': 'All Updates',
-      'badge': 'Payment',
-      'badgeColor': const Color(0xFF0D9488),
-      'badgeBg': const Color(0xFFCCFBF1),
-      'icon': Icons.account_balance_wallet_rounded,
-      'iconColor': const Color(0xFF0D9488),
-      'iconBg': const Color(0xFFF0FDFA),
-      'title': 'Payout Initiated',
-      'description':
-          'A payout of \$1,240.50 has been sent to your bank account ending in **4521.',
-      'time': '1 hour ago',
-      'actionText': 'Download Receipt',
-      'isRead': true,
-    },
-    {
-      'id': '4',
-      'category': 'All Updates',
-      'badge': 'System',
-      'badgeColor': const Color(0xFF64748B),
-      'badgeBg': const Color(0xFFF1F5F9),
-      'icon': Icons.memory_rounded,
-      'iconColor': const Color(0xFF64748B),
-      'iconBg': const Color(0xFFF8FAFC),
-      'title': 'Firmware v2.4 Installed',
-      'description':
-          'All chargers at South Station successfully updated to the latest efficiency firmware.',
-      'time': '3 hours ago',
-      'isRead': true,
-    },
-    {
-      'id': '5',
-      'category': 'Bookings',
-      'badge': 'Booking',
-      'badgeColor': const Color(0xFF16A34A),
-      'badgeBg': const Color(0xFFDCFCE7),
-      'icon': Icons.check_circle_rounded,
-      'iconColor': const Color(0xFF16A34A),
-      'iconBg': const Color(0xFFF0FDF4),
-      'title': 'Booking Complete',
-      'description': 'Session for Sarah M. completed. Total energy delivered: 42.5 kWh.',
-      'time': 'Yesterday',
-      'isRead': true,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    setState(() => _isLoading = true);
+    try {
+      final list = await ApiService.getNotifications(SessionManager.userId);
+      if (!mounted) return;
+      setState(() {
+        _notifications = list.map((item) => _mapNotification(item)).toList();
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Map<String, dynamic> _mapNotification(Map<String, dynamic> raw) {
+    final type = (raw['type'] ?? 'system').toString().toLowerCase();
+    final isRead = raw['is_read'] == 1 || raw['is_read'] == true;
+    final createdAt = raw['created_at'] != null
+        ? raw['created_at'].toString().split('T').first
+        : 'Recent';
+
+    String category = 'All Updates';
+    String badge = 'System';
+    Color badgeColor = const Color(0xFF64748B);
+    Color badgeBg = const Color(0xFFF1F5F9);
+    IconData icon = Icons.memory_rounded;
+    Color iconColor = const Color(0xFF64748B);
+    Color iconBg = const Color(0xFFF8FAFC);
+    String? actionText;
+
+    if (type.contains('alert') || type.contains('warn') || type.contains('error')) {
+      category = 'Alerts';
+      badge = 'Critical';
+      badgeColor = const Color(0xFFDC2626);
+      badgeBg = const Color(0xFFFEE2E2);
+      icon = Icons.warning_amber_rounded;
+      iconColor = const Color(0xFFDC2626);
+      iconBg = const Color(0xFFFEF2F2);
+      actionText = 'Resolve Now ->';
+    } else if (type.contains('book')) {
+      category = 'Bookings';
+      badge = 'Booking';
+      badgeColor = const Color(0xFF0284C7);
+      badgeBg = const Color(0xFFE0F2FE);
+      icon = Icons.calendar_today_rounded;
+      iconColor = const Color(0xFF0284C7);
+      iconBg = const Color(0xFFF0F9FF);
+      actionText = 'View Details';
+    } else if (type.contains('pay') || type.contains('earn') || type.contains('wallet')) {
+      category = 'All Updates';
+      badge = 'Payment';
+      badgeColor = const Color(0xFF0D9488);
+      badgeBg = const Color(0xFFCCFBF1);
+      icon = Icons.account_balance_wallet_rounded;
+      iconColor = const Color(0xFF0D9488);
+      iconBg = const Color(0xFFF0FDFA);
+      actionText = 'Download Receipt';
+    } else if (type.contains('complete') || type.contains('success')) {
+      category = 'Bookings';
+      badge = 'Booking';
+      badgeColor = const Color(0xFF16A34A);
+      badgeBg = const Color(0xFFDCFCE7);
+      icon = Icons.check_circle_rounded;
+      iconColor = const Color(0xFF16A34A);
+      iconBg = const Color(0xFFF0FDF4);
+    }
+
+    return {
+      'id': raw['id']?.toString() ?? '',
+      'category': category,
+      'badge': badge,
+      'badgeColor': badgeColor,
+      'badgeBg': badgeBg,
+      'icon': icon,
+      'iconColor': iconColor,
+      'iconBg': iconBg,
+      'title': raw['title'] ?? 'Notification',
+      'description': raw['message'] ?? '',
+      'time': createdAt,
+      'actionText': actionText,
+      'isRead': isRead,
+    };
+  }
 
   List<Map<String, dynamic>> get _filteredList {
     if (_selectedFilter == 'All Updates') return _notifications;
@@ -101,15 +115,25 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
     return _notifications;
   }
 
-  void _markAllAsRead() {
-    setState(() {
-      for (var n in _notifications) {
-        n['isRead'] = true;
+  Future<void> _markAllAsRead() async {
+    try {
+      await ApiService.markNotificationRead(userId: SessionManager.userId);
+      if (!mounted) return;
+      setState(() {
+        for (var n in _notifications) {
+          n['isRead'] = true;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All notifications marked as read!')),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to mark all as read.')),
+        );
       }
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('All notifications marked as read!')),
-    );
+    }
   }
 
   @override
@@ -124,9 +148,9 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
           icon: const Icon(Icons.arrow_back, color: Color(0xFF141E17)),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Column(
+        title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
+          children: [
             Text(
               'Management Portal',
               style: TextStyle(
@@ -149,7 +173,7 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
         ),
         actions: [
           TextButton.icon(
-            onPressed: _markAllAsRead,
+            onPressed: _notifications.isEmpty ? null : _markAllAsRead,
             icon: const Icon(Icons.done_all_rounded, size: 16, color: Color(0xFF006C49)),
             label: const Text(
               'Mark all as read',
@@ -164,28 +188,84 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ─── Filter Pills ───
-            _buildFilterPills(),
-            const SizedBox(height: 16),
+      body: RefreshIndicator(
+        onRefresh: _loadNotifications,
+        color: const Color(0xFF006C49),
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator(color: Color(0xFF006C49)))
+            : SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ─── Filter Pills ───
+                    _buildFilterPills(),
+                    const SizedBox(height: 16),
 
-            // ─── Notifications List ───
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _filteredList.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                return _buildNotificationCard(_filteredList[index]);
-              },
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
+                    // ─── Notifications List or Empty State ───
+                    if (_filteredList.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(top: 40),
+                        padding: const EdgeInsets.all(32),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2EBE2)),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFF1F5F9),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.notifications_none_rounded,
+                                size: 40,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'No Notifications',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF141E17),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'You\'re all caught up! New alerts and updates will appear here.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 13,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _filteredList.length,
+                        separatorBuilder: (context, index) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          return _buildNotificationCard(_filteredList[index]);
+                        },
+                      ),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -335,7 +415,7 @@ class _OwnerNotificationsScreenState extends State<OwnerNotificationsScreen> {
               child: GestureDetector(
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Triggered: ${item['actionText']}')),
+                    SnackBar(content: Text('Action: ${item['actionText']}')),
                   );
                 },
                 child: Text(

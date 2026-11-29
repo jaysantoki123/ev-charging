@@ -4,6 +4,8 @@ import 'add_charger_screen.dart';
 import 'owner_reviews_screen.dart';
 import 'add_station_screen.dart';
 import '../../widgets/app_overflow_menu.dart';
+import '../../services/api_service.dart';
+import '../../services/session_manager.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   final Function(int)? onTabChange;
@@ -15,6 +17,44 @@ class OwnerDashboardScreen extends StatefulWidget {
 }
 
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
+  String _ownerName = SessionManager.userName;
+  double _totalRevenue = 0;
+  int _activeSessions = 0;
+  int _availableBays = 0;
+  int _totalBays = 0;
+  int _totalBookings = 0;
+  List<Map<String, dynamic>> _recentBookings = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboard();
+  }
+
+  Future<void> _loadDashboard() async {
+    try {
+      final data = await ApiService.getOwnerDashboard(SessionManager.userId);
+      final owner = data['owner'] as Map<String, dynamic>?;
+      final metrics = data['metrics'] as Map<String, dynamic>?;
+      final recent = data['recent_bookings'] as List?;
+      if (!mounted) return;
+      setState(() {
+        if (owner != null) {
+          _ownerName = (owner['name'] ?? SessionManager.userName).toString();
+        }
+        if (metrics != null) {
+          _totalRevenue = double.tryParse('${metrics['total_revenue'] ?? 0}') ?? 0;
+          _activeSessions = int.tryParse('${metrics['active_sessions'] ?? 0}') ?? 0;
+          _availableBays = int.tryParse('${metrics['available_bays'] ?? 0}') ?? 0;
+          _totalBays = int.tryParse('${metrics['total_bays'] ?? 0}') ?? 0;
+          _totalBookings = int.tryParse('${metrics['total_bookings'] ?? 0}') ?? 0;
+        }
+        if (recent != null) {
+          _recentBookings = recent.map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      });
+    } catch (_) {}
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -115,9 +155,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Hello, Alex Rivera',
-            style: TextStyle(
+          Text(
+            'Hello, $_ownerName',
+            style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -214,7 +254,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             Expanded(
               child: _buildMetricCard(
                 label: 'REVENUE TODAY',
-                value: '\$1,482.50',
+                value: '₹${_totalRevenue.toStringAsFixed(2)}',
                 badgeText: '+12%',
                 badgePositive: true,
                 icon: Icons.trending_up_rounded,
@@ -226,7 +266,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             Expanded(
               child: _buildMetricCard(
                 label: 'ACTIVE SESSIONS',
-                value: '8',
+                value: '$_activeSessions',
                 valueSuffix: 'Charging Now',
                 icon: Icons.bolt_rounded,
                 iconColor: const Color(0xFF0284C7),
@@ -242,7 +282,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             Expanded(
               child: _buildMetricCard(
                 label: 'AVAILABILITY',
-                value: '4/6',
+                value: '$_availableBays/$_totalBays',
                 valueSuffix: 'Available',
                 icon: Icons.speed_rounded,
                 iconColor: const Color(0xFF059669),
@@ -253,8 +293,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             Expanded(
               child: _buildMetricCard(
                 label: 'BOOKINGS',
-                value: '12',
-                valueSuffix: 'For Today',
+                value: '$_totalBookings',
+                valueSuffix: 'Total',
                 icon: Icons.calendar_today_rounded,
                 iconColor: const Color(0xFF6366F1),
                 iconBg: const Color(0xFFEEF2FF),
@@ -419,6 +459,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   }
 
   Widget _buildRecentActivityList() {
+    if (_recentBookings.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2EBE2)),
+        ),
+        child: const Center(
+          child: Text(
+            'No recent bookings yet.',
+            style: TextStyle(fontFamily: 'Inter', color: Color(0xFF64748B)),
+          ),
+        ),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -426,44 +482,26 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         border: Border.all(color: const Color(0xFFE2EBE2)),
       ),
       child: Column(
-        children: [
-          _buildActivityTile(
-            icon: Icons.check_circle_rounded,
-            iconColor: const Color(0xFF10B981),
-            iconBg: const Color(0xFFECFDF5),
-            title: 'Charge Completed',
-            subtitle: 'Tesla Model 3 • Port 04 • \$18.40',
-            time: '12m ago',
-            isFirst: true,
-          ),
-          const Divider(height: 1, color: Color(0xFFF1F5F1)),
-          _buildActivityTile(
-            icon: Icons.star_rounded,
-            iconColor: const Color(0xFF3B82F6),
-            iconBg: const Color(0xFFEFF6FF),
-            title: 'New 5-Star Review',
-            subtitle: '"Great speed and clean location!"',
-            time: '45m ago',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const OwnerReviewsScreen(showBackButton: true),
-                ),
-              );
-            },
-          ),
-          const Divider(height: 1, color: Color(0xFFF1F5F1)),
-          _buildActivityTile(
-            icon: Icons.warning_rounded,
-            iconColor: const Color(0xFFEF4444),
-            iconBg: const Color(0xFFFEF2F2),
-            title: 'Maintenance Alert',
-            subtitle: 'Port 02 reporting low voltage',
-            time: '1h ago',
-            isLast: true,
-          ),
-        ],
+        children: List.generate(_recentBookings.length, (i) {
+          final b = _recentBookings[i];
+          final status = (b['status'] ?? 'Upcoming').toString();
+          final isCompleted = status == 'Completed';
+          return Column(
+            children: [
+              if (i > 0) const Divider(height: 1, color: Color(0xFFF1F5F1)),
+              _buildActivityTile(
+                icon: isCompleted ? Icons.check_circle_rounded : Icons.bolt_rounded,
+                iconColor: isCompleted ? const Color(0xFF10B981) : const Color(0xFF0284C7),
+                iconBg: isCompleted ? const Color(0xFFECFDF5) : const Color(0xFFE0F2FE),
+                title: '${b['driver_name'] ?? 'Driver'} • $status',
+                subtitle: '${b['station_name'] ?? ''} • ₹${b['estimated_cost'] ?? '0'}',
+                time: '${b['time_slot'] ?? ''}',
+                isFirst: i == 0,
+                onTap: () => widget.onTabChange?.call(3),
+              ),
+            ],
+          );
+        }),
       ),
     );
   }

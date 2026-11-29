@@ -5,6 +5,10 @@ import '../widgets/station_banner.dart';
 import 'station_detail_screen.dart';
 import 'book_slot_screen.dart';
 import '../widgets/app_overflow_menu.dart';
+import '../services/api_service.dart';
+import '../services/session_manager.dart';
+import '../services/location_service.dart';
+import 'navigation_screen.dart';
 
 class MapScreen extends StatefulWidget {
   final Function(int)? onTabChange;
@@ -37,89 +41,74 @@ class _MapScreenState extends State<MapScreen> {
     'Fast Charging',
   ];
 
-  static const List<Map<String, dynamic>> _stationsData = [
-    {
-      'name': 'GreenVolt Charging Hub',
-      'address': '245 Market St, San Francisco, CA',
-      'distance': '2.5 km away',
-      'rating': '4.8',
-      'reviewsCount': '324',
-      'status': 'Open',
-      'price': '₹18/kWh',
-      'chargers': '5/6',
-      'typeBadge': 'DC Fast • CCS2',
-      'image': 'assets/images/ev_station_banner.png',
-      'point': LatLng(37.7749, -122.4194),
-      'isAvailable': true,
-      'category': 'Fast Charging',
-    },
-    {
-      'name': 'Urban Pulse Hub',
-      'address': '789 Market St, San Francisco',
-      'distance': '2.1 mi',
-      'rating': '4.5',
-      'reviewsCount': '189',
-      'status': 'Open',
-      'price': '₹15/kWh',
-      'chargers': '8/10',
-      'typeBadge': 'AC Slow • Type 2',
-      'image': 'assets/images/ev_station_banner.png',
-      'point': LatLng(37.7690, -122.4467),
-      'isAvailable': true,
-      'category': 'Nearby',
-    },
-    {
-      'name': 'Metro Grid Charge',
-      'address': '101 Montgomery St, Financial District',
-      'distance': '4.1 km away',
-      'rating': '4.9',
-      'reviewsCount': '412',
-      'status': 'Open',
-      'price': '₹20/kWh',
-      'chargers': '3/4',
-      'typeBadge': 'DC Fast • CCS2 & CHAdeMO',
-      'image': 'assets/images/ev_station_banner.png',
-      'point': LatLng(37.7833, -122.4167),
-      'isAvailable': true,
-      'category': 'Fast Charging',
-    },
-    {
-      'name': 'VoltHub Central',
-      'address': '123 Electric Ave, San Francisco',
-      'distance': '1.8 km away',
-      'rating': '4.9',
-      'reviewsCount': '540',
-      'status': 'Open',
-      'price': '₹22/kWh',
-      'chargers': '4/6',
-      'typeBadge': 'Ultra Fast • 150kW',
-      'image': 'assets/images/ev_station_banner.png',
-      'point': LatLng(37.7900, -122.4000),
-      'isAvailable': true,
-      'category': 'Fast Charging',
-    },
-    {
-      'name': 'EcoCharge Express',
-      'address': '550 Howard St, South of Market',
-      'distance': '5.6 km away',
-      'rating': '4.7',
-      'reviewsCount': '95',
-      'status': 'Open',
-      'price': '₹16/kWh',
-      'chargers': '2/2',
-      'typeBadge': 'DC Fast • 50kW',
-      'image': 'assets/images/ev_station_banner.png',
-      'point': LatLng(37.7880, -122.3980),
-      'isAvailable': false,
-      'category': 'Available',
-    },
-  ];
+  List<Map<String, dynamic>> _stationsData = [];
+  bool _isLoadingStations = true;
+  LatLng? _currentLocation;
 
   @override
   void initState() {
     super.initState();
     _isMapView = widget.initialShowMap;
     _selectedStationIndex = 0;
+    _initLocationAndStations();
+  }
+
+  Future<void> _initLocationAndStations() async {
+    final pos = await LocationService.getCurrentLocation();
+    if (mounted && pos != null) {
+      setState(() => _currentLocation = pos);
+      _safeMapMove(pos, 13.5);
+    }
+    await _loadStations();
+  }
+
+  Future<void> _loadStations() async {
+    try {
+      final rows = await ApiService.getStations(userId: SessionManager.userId);
+      final mapped = <Map<String, dynamic>>[];
+      final favSet = <int>{};
+      for (int i = 0; i < rows.length; i++) {
+        final s = rows[i];
+        final lat = double.tryParse('${s['latitude'] ?? 37.7749}') ?? 37.7749;
+        final lng = double.tryParse('${s['longitude'] ?? -122.4194}') ?? -122.4194;
+        final avail = int.tryParse('${s['available_chargers'] ?? 0}') ?? 0;
+        final total = int.tryParse('${s['total_chargers'] ?? 1}') ?? 1;
+        final price = double.tryParse('${s['price_per_kwh'] ?? 18}') ?? 18;
+        final isOnline = s['is_online'] == 1 || s['is_online'] == true;
+        final isFav = s['is_favorite'] == 1 || s['is_favorite'] == true;
+        if (isFav) favSet.add(i);
+
+        mapped.add({
+          'id': int.tryParse('${s['id'] ?? 1}') ?? 1,
+          'name': (s['name'] ?? '').toString(),
+          'address': (s['address'] ?? '').toString(),
+          'distance': _currentLocation != null
+              ? LocationService.formatDistance(_currentLocation!, LatLng(lat, lng))
+              : (s['distance_label'] ?? '2.0 km away').toString(),
+          'rating': (s['rating'] ?? '4.8').toString(),
+          'reviewsCount': (s['reviews_count'] ?? '0').toString(),
+          'status': (s['status'] ?? 'Open').toString(),
+          'price': '₹${price.toStringAsFixed(0)}/kWh',
+          'pricePerKwh': price,
+          'chargers': '$avail/$total',
+          'typeBadge': (s['type_badge'] ?? 'DC Fast • CCS2').toString(),
+          'image': (s['image_url'] ?? 'assets/images/ev_station_banner.png').toString(),
+          'point': LatLng(lat, lng),
+          'isAvailable': isOnline && avail > 0,
+          'category': (s['category'] ?? 'Fast Charging').toString(),
+        });
+      }
+      if (!mounted) return;
+      setState(() {
+        _stationsData = mapped;
+        _favoriteIndices
+          ..clear()
+          ..addAll(favSet);
+        _isLoadingStations = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingStations = false);
+    }
   }
 
   @override
@@ -403,8 +392,8 @@ class _MapScreenState extends State<MapScreen> {
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: const LatLng(37.7749, -122.4194),
-            initialZoom: 13.5,
+            initialCenter: _currentLocation ?? const LatLng(22.6500, 71.8000),
+            initialZoom: _currentLocation != null ? 13.5 : 8.2,
             onMapReady: () {
               if (mounted) {
                 setState(() {
@@ -420,7 +409,31 @@ class _MapScreenState extends State<MapScreen> {
               fallbackUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             ),
             MarkerLayer(
-              markers: List.generate(_stationsData.length, (index) {
+              markers: [
+                if (_currentLocation != null)
+                  Marker(
+                    point: _currentLocation!,
+                    width: 40,
+                    height: 40,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ...List.generate(_stationsData.length, (index) {
                 final st = _stationsData[index];
                 final isSelected = _safeIndex == index;
                 final isAvail = st['isAvailable'] == true;
@@ -464,6 +477,7 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                 );
               }),
+              ],
             ),
           ],
         ),
@@ -554,8 +568,19 @@ class _MapScreenState extends State<MapScreen> {
             backgroundColor: Colors.white,
             foregroundColor: const Color(0xFF006C49),
             elevation: 4,
-            onPressed: () {
-              _safeMapMove(const LatLng(37.7749, -122.4194), 13.5);
+            onPressed: () async {
+              final pos = await LocationService.getCurrentLocation();
+              if (pos != null && mounted) {
+                setState(() => _currentLocation = pos);
+                _safeMapMove(pos, 14.5);
+                _loadStations();
+              } else if (_currentLocation != null) {
+                _safeMapMove(_currentLocation!, 14.5);
+              } else if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please enable GPS / location permission.')),
+                );
+              }
             },
             child: const Icon(Icons.my_location_rounded),
           ),
@@ -664,42 +689,81 @@ class _MapScreenState extends State<MapScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // START CHARGING Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => StationDetailScreen(
-                            stationName: selectedStation['name'] as String,
-                            rating: selectedStation['rating'] as String,
-                            reviewsCount: (selectedStation['reviewsCount'] ?? '324') as String,
+                // Navigate & START CHARGING Buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => NavigationScreen(
+                                  stationName: (selectedStation['name'] ?? '') as String,
+                                  stationAddress: (selectedStation['address'] ?? '') as String,
+                                  destination: selectedStation['point'] as LatLng,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.navigation_outlined, size: 17),
+                          label: const Text(
+                            'Navigate',
+                            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF16201A),
+                            side: const BorderSide(color: Color(0xFFD6E2D8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF006C49),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text(
-                      'START CHARGING',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: Colors.white,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 46,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => StationDetailScreen(
+                                  stationId: (selectedStation['id'] as int?) ?? 1,
+                                  stationName: selectedStation['name'] as String,
+                                  rating: selectedStation['rating'] as String,
+                                  reviewsCount: (selectedStation['reviewsCount'] ?? '0') as String,
+                                ),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF006C49),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            'START CHARGING',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -897,7 +961,8 @@ class _MapScreenState extends State<MapScreen> {
                 top: 10,
                 right: 10,
                 child: InkWell(
-                  onTap: () {
+                  onTap: () async {
+                    final stationId = int.tryParse('${station['id'] ?? 0}') ?? 0;
                     setState(() {
                       if (isFav) {
                         _favoriteIndices.remove(index);
@@ -905,6 +970,11 @@ class _MapScreenState extends State<MapScreen> {
                         _favoriteIndices.add(index);
                       }
                     });
+                    if (stationId > 0) {
+                      try {
+                        await ApiService.toggleFavorite(SessionManager.userId, stationId);
+                      } catch (_) {}
+                    }
                   },
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
@@ -1056,9 +1126,37 @@ class _MapScreenState extends State<MapScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // Action Buttons: View Details & Book Now
+                // Action Buttons: Navigate, View Details & Book Now
                 Row(
                   children: [
+                    SizedBox(
+                      height: 40,
+                      width: 44,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => NavigationScreen(
+                                stationName: (station['name'] ?? '') as String,
+                                stationAddress: (station['address'] ?? '') as String,
+                                destination: station['point'] as LatLng,
+                              ),
+                            ),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          foregroundColor: const Color(0xFF006C49),
+                          side: const BorderSide(color: Color(0xFF006C49)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: const Icon(Icons.navigation_outlined, size: 18),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     // View Details Button
                     Expanded(
                       child: SizedBox(
@@ -1069,9 +1167,10 @@ class _MapScreenState extends State<MapScreen> {
                               context,
                               MaterialPageRoute(
                                 builder: (context) => StationDetailScreen(
+                                  stationId: (station['id'] as int?) ?? 1,
                                   stationName: (station['name'] ?? '') as String,
                                   rating: (station['rating'] ?? '4.8') as String,
-                                  reviewsCount: (station['reviewsCount'] ?? '324') as String,
+                                  reviewsCount: (station['reviewsCount'] ?? '0') as String,
                                 ),
                               ),
                             );
@@ -1106,6 +1205,7 @@ class _MapScreenState extends State<MapScreen> {
                               context,
                               MaterialPageRoute(
                                 builder: (context) => BookSlotScreen(
+                                  stationId: int.tryParse('${station['id'] ?? 1}') ?? 1,
                                   stationName: (station['name'] ?? '') as String,
                                 ),
                               ),

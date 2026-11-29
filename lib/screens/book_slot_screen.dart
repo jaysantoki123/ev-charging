@@ -3,11 +3,13 @@ import 'payment_screen.dart';
 import '../widgets/app_overflow_menu.dart';
 
 class BookSlotScreen extends StatefulWidget {
+  final int stationId;
   final String stationName;
   final String chargerTitle;
 
   const BookSlotScreen({
     super.key,
+    this.stationId = 1,
     this.stationName = 'GreenVolt Charging Hub',
     this.chargerTitle = 'DC Fast Charger #03',
   });
@@ -561,12 +563,23 @@ class _BookSlotScreenState extends State<BookSlotScreen> {
                 height: 50,
                 child: ElevatedButton(
                   onPressed: () {
+                    final durText = _durations[_selectedDurationIndex];
+                    final durMins = int.tryParse(durText.split(' ').first) ?? 45;
+                    final estCost = (durMins * 8.0);
+                    final dateStr =
+                        '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const PaymentScreen(
-                          amount: '₹358.00',
-                          details: 'Fast Charge • 45kWh Total',
+                        builder: (context) => PaymentScreen(
+                          stationId: widget.stationId,
+                          stationName: widget.stationName,
+                          bookingDate: dateStr,
+                          timeSlot: _timeSlots[_selectedTimeIndex],
+                          durationMinutes: durMins,
+                          estimatedCost: estCost,
+                          amount: '₹${estCost.toStringAsFixed(2)}',
+                          details: '${widget.stationName} • $durText',
                         ),
                       ),
                     );
