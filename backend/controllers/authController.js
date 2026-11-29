@@ -34,7 +34,14 @@ exports.login = async (req, res) => {
 
     delete user.password_hash;
     const token = signToken(user);
-    res.json({ success: true, message: 'Login successful.', token, data: user });
+    res.json({
+      success: true,
+      message: 'Login successful.',
+      token,
+      token_type: 'Bearer',
+      expires_in: '7d',
+      data: user,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -81,7 +88,14 @@ exports.register = async (req, res) => {
     delete user.password_hash;
     const token = signToken(user);
 
-    res.status(201).json({ success: true, message: 'Account created successfully.', token, data: user });
+    res.status(201).json({
+      success: true,
+      message: 'Account created successfully.',
+      token,
+      token_type: 'Bearer',
+      expires_in: '7d',
+      data: user,
+    });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -249,6 +263,8 @@ exports.refreshToken = async (req, res) => {
       success: true,
       message: 'Token generated successfully.',
       token,
+      token_type: 'Bearer',
+      expires_in: '7d',
       data: user,
     });
   } catch (err) {

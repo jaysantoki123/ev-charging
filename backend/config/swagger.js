@@ -107,6 +107,39 @@ const swaggerSpec = {
         },
       },
     },
+    '/api/auth/verify-token': {
+      get: {
+        tags: ['Auth & Users'],
+        summary: 'Verify JWT token validity and decode claims',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Token is valid' },
+          401: { description: 'Token is invalid or expired' },
+        },
+      },
+    },
+    '/api/auth/token': {
+      post: {
+        tags: ['Auth & Users'],
+        summary: 'Generate or refresh JWT token',
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  email: { type: 'string', example: 'ujwal@mku.ac.in' },
+                  user_id: { type: 'integer', example: 1 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Fresh JWT token issued' },
+        },
+      },
+    },
     '/api/auth/forgot-password': {
       post: {
         tags: ['Auth & Users'],

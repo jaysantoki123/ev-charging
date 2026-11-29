@@ -1,10 +1,14 @@
+require('dotenv').config();
 const jwt = require('jsonwebtoken');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'voltnetwork_ujjwal_super_secret_jwt_key_2026';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+const JWT_ISSUER = 'voltnetwork-api';
+const JWT_AUDIENCE = 'voltnetwork-app';
 
 /**
- * Sign a new JWT token for a user.
- * Payload includes id, email, role.
+ * Sign a standard, secure JWT token for a user.
+ * Payload includes id, email, role, and name.
  */
 exports.signToken = (user) => {
   return jwt.sign(
@@ -12,10 +16,34 @@ exports.signToken = (user) => {
       id: user.id,
       email: user.email,
       role: user.role,
+      name: user.name || '',
     },
     JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    {
+      expiresIn: JWT_EXPIRES_IN,
+      algorithm: 'HS256',
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+      subject: String(user.id),
+    }
   );
+};
+
+/**
+ * Verify a JWT token and return the decoded payload.
+ */
+exports.verifyJwt = (token) => {
+  try {
+    return jwt.verify(token, JWT_SECRET, {
+      algorithms: ['HS256'],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
+  } catch (e1) {
+    if (e1.name === 'TokenExpiredError') throw e1;
+    // Fallback verification without issuer/audience check for backwards compatibility
+    return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+  }
 };
 
 /**
@@ -51,22 +79,25 @@ exports.authenticateToken = (req, res, next) => {
   if (!token) {
     return res.status(401).json({
       success: false,
+      code: 'NO_TOKEN',
       message: 'Access denied. No JWT token provided.',
     });
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = exports.verifyJwt(token);
     req.user = decoded;
     req.token = token;
     next();
   } catch (err) {
+    const isExpired = err.name === 'TokenExpiredError';
     return res.status(401).json({
       success: false,
-      message: err.name === 'TokenExpiredError'
+      code: isExpired ? 'TOKEN_EXPIRED' : 'INVALID_TOKEN',
+      message: isExpired
           ? 'JWT token expired. Please log in again or refresh token.'
-          : 'Invalid JWT token.',
-      expired: err.name === 'TokenExpiredError',
+          : 'Invalid or malformed JWT token.',
+      expired: isExpired,
     });
   }
 };
@@ -79,7 +110,7 @@ exports.optionalAuth = (req, res, next) => {
   const token = extractToken(req);
   if (token) {
     try {
-      const decoded = jwt.verify(token, JWT_SECRET);
+      const decoded = exports.verifyJwt(token);
       req.user = decoded;
       req.token = token;
     } catch (_) {
@@ -90,3 +121,5 @@ exports.optionalAuth = (req, res, next) => {
 };
 
 exports.JWT_SECRET = JWT_SECRET;
+exports.JWT_ISSUER = JWT_ISSUER;
+exports.JWT_AUDIENCE = JWT_AUDIENCE;
